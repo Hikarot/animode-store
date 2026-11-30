@@ -196,6 +196,9 @@ export default function HomePage() {
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           {CATEGORIES.map((cat) => {
             const active = selectedCategory === cat.name;
+            const realCount = products.filter(
+              (p) => p.category === cat.name
+            ).length;
             return (
               <button
                 key={cat.name}
@@ -214,7 +217,7 @@ export default function HomePage() {
                 </span>
                 <span className="mt-1 text-[11px] text-slate-400">{cat.tag}</span>
                 <span className="mt-2 text-xs font-semibold text-cyan-400 tabular-nums">
-                  {cat.count} mẫu →
+                  {realCount} mẫu →
                 </span>
               </button>
             );

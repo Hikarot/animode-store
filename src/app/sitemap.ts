@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { MOCK_PRODUCTS } from "@/data/mockProducts";
+import { ALL_MOCK_PRODUCTS } from "@/data/mockProducts";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const baseUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://animode.vn";
@@ -18,7 +18,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: route === "" ? 1 : 0.8,
   }));
 
-  const productRoutes = MOCK_PRODUCTS.map((p) => ({
+  const productRoutes = ALL_MOCK_PRODUCTS.map((p) => ({
     url: `${baseUrl}/products/${p.slug}`,
     lastModified: new Date(),
     changeFrequency: "weekly" as const,

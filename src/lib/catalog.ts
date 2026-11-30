@@ -1,5 +1,9 @@
 import { createClient } from "@/lib/supabase/client";
-import { MOCK_PRODUCTS, ProductItem, ProductStatus } from "@/data/mockProducts";
+import {
+  ALL_MOCK_PRODUCTS,
+  ProductItem,
+  ProductStatus,
+} from "@/data/mockProducts";
 
 const CATEGORY_GRADIENTS: Record<string, string> = {
   "Scale Figure": "from-cyan-500/30 via-blue-600/20 to-slate-900",
@@ -31,7 +35,7 @@ export async function fetchCatalogProducts(): Promise<{
       .order("created_at", { ascending: true });
 
     if (error || !data || data.length === 0) {
-      return { products: MOCK_PRODUCTS, source: "fallback" };
+      return { products: ALL_MOCK_PRODUCTS, source: "fallback" };
     }
 
     const mapped: ProductItem[] = data.map((row) => {
@@ -62,7 +66,7 @@ export async function fetchCatalogProducts(): Promise<{
         is_primary: boolean;
         sort_order: number;
       }[];
-      const fallbackImage = MOCK_PRODUCTS.find(
+      const fallbackImage = ALL_MOCK_PRODUCTS.find(
         (m) => m.slug === row.slug
       )?.imageUrl;
       const primaryImg =
@@ -106,8 +110,13 @@ export async function fetchCatalogProducts(): Promise<{
       };
     });
 
-    return { products: mapped, source: "supabase" };
+    // Merge any extra catalog items not yet inserted into Supabase so all 55 models appear seamlessly
+    const dbSlugs = new Set(mapped.map((m) => m.slug));
+    const remainingExtras = ALL_MOCK_PRODUCTS.filter(
+      (m) => !dbSlugs.has(m.slug)
+    );
+    return { products: [...mapped, ...remainingExtras], source: "supabase" };
   } catch {
-    return { products: MOCK_PRODUCTS, source: "fallback" };
+    return { products: ALL_MOCK_PRODUCTS, source: "fallback" };
   }
 }

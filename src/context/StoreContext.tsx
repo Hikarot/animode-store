@@ -2,7 +2,7 @@
 
 import React, { createContext, useContext, useEffect, useState } from "react";
 import {
-  MOCK_PRODUCTS,
+  ALL_MOCK_PRODUCTS,
   ProductItem,
   ProductVariant,
 } from "@/data/mockProducts";
@@ -86,7 +86,7 @@ const StoreContext = createContext<StoreContextType | null>(null);
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const supabase = createClient();
 
-  const [products, setProducts] = useState<ProductItem[]>(MOCK_PRODUCTS);
+  const [products, setProducts] = useState<ProductItem[]>(ALL_MOCK_PRODUCTS);
   const [catalogSource, setCatalogSource] = useState<"supabase" | "fallback">(
     "fallback"
   );

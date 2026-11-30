@@ -243,6 +243,12 @@ export const MOCK_PRODUCTS: ProductItem[] = [
   },
 ];
 
+import { EXTRA_PRODUCTS } from "./extraProducts";
+export const ALL_MOCK_PRODUCTS: ProductItem[] = [
+  ...MOCK_PRODUCTS,
+  ...EXTRA_PRODUCTS,
+];
+
 export const BRANDS = [
   "Good Smile Company",
   "Bandai Spirits",

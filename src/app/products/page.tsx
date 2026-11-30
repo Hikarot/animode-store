@@ -174,21 +174,28 @@ export default function ProductsCatalogPage() {
                 >
                   Tất cả dòng mô hình
                 </button>
-                {CATEGORIES.map((c) => (
-                  <button
-                    key={c.name}
-                    type="button"
-                    onClick={() => setCategoryFilter(c.name)}
-                    className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs ${
-                      categoryFilter === c.name
-                        ? "bg-cyan-500/15 font-semibold text-cyan-300"
-                        : "text-slate-300 hover:bg-white/5"
-                    }`}
-                  >
-                    <span>{c.name}</span>
-                    <span className="text-[11px] text-slate-500">{c.count}</span>
-                  </button>
-                ))}
+                {CATEGORIES.map((c) => {
+                  const realCount = products.filter(
+                    (p) => p.category === c.name
+                  ).length;
+                  return (
+                    <button
+                      key={c.name}
+                      type="button"
+                      onClick={() => setCategoryFilter(c.name)}
+                      className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs ${
+                        categoryFilter === c.name
+                          ? "bg-cyan-500/15 font-semibold text-cyan-300"
+                          : "text-slate-300 hover:bg-white/5"
+                      }`}
+                    >
+                      <span>{c.name}</span>
+                      <span className="text-[11px] text-slate-500 tabular-nums">
+                        {realCount}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
