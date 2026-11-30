@@ -1,0 +1,279 @@
+"use client";
+
+import React, { useMemo, useState } from "react";
+import { SlidersHorizontal, RotateCcw } from "lucide-react";
+import {
+  CATEGORIES,
+  BRANDS,
+  ProductStatus,
+} from "@/data/mockProducts";
+import { useStore } from "@/context/StoreContext";
+import { Navbar } from "@/components/Navbar";
+import { ProductCard } from "@/components/ProductCard";
+import { CartDrawer } from "@/components/CartDrawer";
+
+export default function ProductsCatalogPage() {
+  const {
+    products,
+    cart,
+    cartOpen,
+    setCartOpen,
+    addToCart,
+    updateCartQty,
+    removeFromCart,
+    wishlist,
+    toggleWishlist,
+  } = useStore();
+
+  const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<ProductStatus | "ALL">("ALL");
+  const [categoryFilter, setCategoryFilter] = useState<string>("ALL");
+  const [brandFilter, setBrandFilter] = useState<string>("ALL");
+  const [scaleFilter, setScaleFilter] = useState<string>("ALL");
+  const [sortBy, setSortBy] = useState<"NEWEST" | "PRICE_ASC" | "PRICE_DESC">(
+    "NEWEST"
+  );
+
+  const scales = ["ALL", "1/4", "1/7", "MGEX 1/100", "1/18", "Non-scale"];
+
+  const filtered = useMemo(() => {
+    const list = products.filter((p) => {
+      const st = p.variants[0].status;
+      if (statusFilter !== "ALL" && st !== statusFilter) return false;
+      if (categoryFilter !== "ALL" && p.category !== categoryFilter) return false;
+      if (brandFilter !== "ALL" && !p.brand.includes(brandFilter)) return false;
+      if (scaleFilter !== "ALL" && !p.scale.includes(scaleFilter)) return false;
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase();
+        if (
+          !p.name.toLowerCase().includes(q) &&
+          !p.series.toLowerCase().includes(q) &&
+          !p.brand.toLowerCase().includes(q)
+        ) {
+          return false;
+        }
+      }
+      return true;
+    });
+
+    if (sortBy === "PRICE_ASC") {
+      return [...list].sort((a, b) => a.variants[0].price - b.variants[0].price);
+    }
+    if (sortBy === "PRICE_DESC") {
+      return [...list].sort((a, b) => b.variants[0].price - a.variants[0].price);
+    }
+    return list;
+  }, [products, statusFilter, categoryFilter, brandFilter, scaleFilter, searchQuery, sortBy]);
+
+  const resetFilters = () => {
+    setStatusFilter("ALL");
+    setCategoryFilter("ALL");
+    setBrandFilter("ALL");
+    setScaleFilter("ALL");
+    setSearchQuery("");
+  };
+
+  return (
+    <div className="min-h-screen bg-[#090B10]">
+      <Navbar
+        cartCount={cart.reduce((s, i) => s + i.quantity, 0)}
+        wishlistCount={wishlist.length}
+        onOpenCart={() => setCartOpen(true)}
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+      />
+
+      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+        <div className="mb-6 flex flex-col justify-between gap-4 border-b border-white/10 pb-5 sm:flex-row sm:items-center">
+          <div>
+            <h1 className="font-display text-2xl font-bold text-white sm:text-3xl">
+              Danh Mục Mô Hình <span className="text-cyan-400">AniMode</span>
+            </h1>
+            <p className="mt-1 text-xs text-slate-400">
+              Hiển thị {filtered.length} mô hình phù hợp
+            </p>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <select
+              value={sortBy}
+              onChange={(e) =>
+                setSortBy(e.target.value as "NEWEST" | "PRICE_ASC" | "PRICE_DESC")
+              }
+              className="rounded-xl border border-white/10 bg-[#121620] px-3.5 py-2 text-xs font-medium text-slate-200 focus:border-cyan-500 focus:outline-none"
+            >
+              <option value="NEWEST">Sắp xếp: Nổi bật nhất</option>
+              <option value="PRICE_ASC">Giá: Thấp → Cao</option>
+              <option value="PRICE_DESC">Giá: Cao → Thấp</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="grid gap-8 lg:grid-cols-12">
+          {/* Sidebar Filter */}
+          <aside className="space-y-6 rounded-2xl border border-white/[0.08] bg-[#121620] p-5 lg:col-span-3 lg:self-start">
+            <div className="flex items-center justify-between">
+              <span className="flex items-center gap-2 font-display text-sm font-bold text-white">
+                <SlidersHorizontal className="h-4 w-4 text-cyan-400" />
+                Bộ lọc nâng cao
+              </span>
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="flex items-center gap-1 text-xs text-slate-400 hover:text-cyan-400"
+              >
+                <RotateCcw className="h-3 w-3" />
+                Đặt lại
+              </button>
+            </div>
+
+            {/* Trạng thái */}
+            <div className="space-y-2">
+              <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                Trạng thái hàng
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  { k: "ALL", l: "Tất cả" },
+                  { k: "IN_STOCK", l: "Có sẵn" },
+                  { k: "PRE_ORDER", l: "Pre-order 30%" },
+                  { k: "SOLD_OUT", l: "Hết hàng" },
+                ].map((item) => (
+                  <button
+                    key={item.k}
+                    type="button"
+                    onClick={() =>
+                      setStatusFilter(item.k as ProductStatus | "ALL")
+                    }
+                    className={`rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
+                      statusFilter === item.k
+                        ? "bg-cyan-400 text-slate-950 font-bold"
+                        : "bg-white/5 text-slate-300 hover:bg-white/10"
+                    }`}
+                  >
+                    {item.l}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Dòng sản phẩm */}
+            <div className="space-y-2">
+              <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                Dòng mô hình
+              </p>
+              <div className="space-y-1">
+                <button
+                  type="button"
+                  onClick={() => setCategoryFilter("ALL")}
+                  className={`block w-full rounded-lg px-2.5 py-1.5 text-left text-xs ${
+                    categoryFilter === "ALL"
+                      ? "bg-cyan-500/15 font-semibold text-cyan-300"
+                      : "text-slate-300 hover:bg-white/5"
+                  }`}
+                >
+                  Tất cả dòng mô hình
+                </button>
+                {CATEGORIES.map((c) => (
+                  <button
+                    key={c.name}
+                    type="button"
+                    onClick={() => setCategoryFilter(c.name)}
+                    className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs ${
+                      categoryFilter === c.name
+                        ? "bg-cyan-500/15 font-semibold text-cyan-300"
+                        : "text-slate-300 hover:bg-white/5"
+                    }`}
+                  >
+                    <span>{c.name}</span>
+                    <span className="text-[11px] text-slate-500">{c.count}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Tỉ lệ */}
+            <div className="space-y-2">
+              <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                Tỉ lệ (Scale)
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {scales.map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    onClick={() => setScaleFilter(s)}
+                    className={`rounded-lg border px-2.5 py-1 text-xs ${
+                      scaleFilter === s
+                        ? "border-cyan-400 bg-cyan-500/15 text-cyan-300"
+                        : "border-white/10 text-slate-300 hover:border-white/25"
+                    }`}
+                  >
+                    {s === "ALL" ? "Tất cả" : s}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Hãng */}
+            <div className="space-y-2">
+              <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                Hãng sản xuất
+              </p>
+              <select
+                value={brandFilter}
+                onChange={(e) => setBrandFilter(e.target.value)}
+                className="w-full rounded-xl border border-white/10 bg-[#090B10] px-3 py-2 text-xs text-slate-200 focus:border-cyan-500 focus:outline-none"
+              >
+                <option value="ALL">Tất cả các hãng</option>
+                {BRANDS.map((b) => (
+                  <option key={b} value={b}>
+                    {b}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </aside>
+
+          {/* Product Grid */}
+          <div className="lg:col-span-9">
+            {filtered.length === 0 ? (
+              <div className="rounded-2xl border border-white/10 bg-[#121620] p-12 text-center">
+                <p className="text-sm text-slate-400">
+                  Không có mô hình nào khớp với bộ lọc hiện tại.
+                </p>
+                <button
+                  type="button"
+                  onClick={resetFilters}
+                  className="mt-3 rounded-xl bg-cyan-400 px-4 py-2 text-xs font-bold text-slate-950"
+                >
+                  Xóa bộ lọc
+                </button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
+                {filtered.map((product) => (
+                  <ProductCard
+                    key={product.id}
+                    product={product}
+                    isWishlisted={wishlist.includes(product.id)}
+                    onToggleWishlist={toggleWishlist}
+                    onQuickAdd={addToCart}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </main>
+
+      <CartDrawer
+        isOpen={cartOpen}
+        onClose={() => setCartOpen(false)}
+        items={cart}
+        onUpdateQty={updateCartQty}
+        onRemove={removeFromCart}
+      />
+    </div>
+  );
+}

@@ -1,0 +1,127 @@
+"use client";
+
+import React from "react";
+import Link from "next/link";
+import {
+  Search,
+  ShoppingBag,
+  Heart,
+  Ticket,
+  User,
+  Sparkles,
+  LayoutDashboard,
+} from "lucide-react";
+
+interface NavbarProps {
+  cartCount: number;
+  wishlistCount: number;
+  onOpenCart: () => void;
+  searchQuery?: string;
+  onSearchChange?: (val: string) => void;
+}
+
+export function Navbar({
+  cartCount,
+  wishlistCount,
+  onOpenCart,
+  searchQuery = "",
+  onSearchChange,
+}: NavbarProps) {
+  return (
+    <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-[#090B10]/85 backdrop-blur-xl">
+      {/* Top Announcement Strip */}
+      <div className="border-b border-white/[0.05] bg-gradient-to-r from-cyan-500/10 via-transparent to-amber-500/10 px-4 py-1.5 text-center text-xs text-slate-300">
+        <span className="font-medium text-cyan-400">AniMode Pre-order:</span>{" "}
+        Đặt cọc đồng nhất <strong className="text-white">30%</strong> giữ slot chính hãng • Miễn phí vận chuyển đơn có sẵn từ 2.000.000đ
+      </div>
+
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
+        {/* Brand Logo */}
+        <Link href="/" className="group flex shrink-0 items-center gap-2.5">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-400 to-blue-600 text-slate-950 shadow-[0_0_20px_rgba(6,182,212,0.45)] transition-transform group-hover:scale-105">
+            <Sparkles className="h-5 w-5" />
+          </div>
+          <div>
+            <span className="font-display text-xl font-bold tracking-tight text-white">
+              Ani<span className="text-cyan-400">Mode</span>
+            </span>
+            <p className="hidden text-[10px] uppercase tracking-[0.18em] text-slate-400 sm:block">
+              Collector Showcase
+            </p>
+          </div>
+        </Link>
+
+        {/* Search Bar */}
+        <div className="relative hidden max-w-md flex-1 md:block">
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => onSearchChange?.(e.target.value)}
+            placeholder="Tìm Gojo, Gundam MGEX, Resin 1/4, Good Smile..."
+            className="w-full rounded-xl border border-white/10 bg-[#121620] py-2 pl-10 pr-4 text-sm text-slate-100 placeholder:text-slate-500 focus:border-cyan-500/60 focus:outline-none focus:ring-2 focus:ring-cyan-500/20"
+          />
+        </div>
+
+        {/* Navigation Actions */}
+        <nav className="flex items-center gap-1.5 sm:gap-2">
+          <Link
+            href="/products"
+            className="hidden rounded-lg px-3 py-2 text-sm font-medium text-slate-300 transition hover:bg-white/5 hover:text-white lg:block"
+          >
+            Sản phẩm
+          </Link>
+          <Link
+            href="/admin"
+            className="hidden items-center gap-1 rounded-lg border border-purple-500/30 bg-purple-500/10 px-2.5 py-1.5 text-xs font-semibold text-purple-300 transition hover:bg-purple-500/20 xl:flex"
+          >
+            <LayoutDashboard className="h-3.5 w-3.5" />
+            <span>Admin</span>
+          </Link>
+
+          <Link
+            href="/vouchers"
+            title="Kho Voucher"
+            className="hidden items-center gap-1.5 rounded-xl border border-white/10 bg-[#121620] px-3 py-2 text-xs font-medium text-slate-200 transition hover:border-cyan-500/40 hover:text-cyan-300 sm:flex"
+          >
+            <Ticket className="h-4 w-4 text-cyan-400" />
+            <span>Voucher</span>
+          </Link>
+
+          <Link
+            href="/wishlist"
+            title="Yêu thích"
+            className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-[#121620] text-slate-200 transition hover:border-rose-500/40 hover:text-rose-400"
+          >
+            <Heart className="h-4 w-4" />
+            {wishlistCount > 0 && (
+              <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white">
+                {wishlistCount}
+              </span>
+            )}
+          </Link>
+
+          <button
+            type="button"
+            onClick={onOpenCart}
+            className="relative flex items-center gap-2 rounded-xl border border-cyan-500/30 bg-cyan-500/10 px-3.5 py-2 text-sm font-semibold text-cyan-300 transition hover:bg-cyan-500/20"
+          >
+            <ShoppingBag className="h-4 w-4" />
+            <span className="hidden sm:inline">Giỏ hàng</span>
+            <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-cyan-400 px-1.5 text-xs font-bold text-slate-950 tabular-nums">
+              {cartCount}
+            </span>
+          </button>
+
+          <Link
+            href="/account"
+            title="Tài khoản"
+            className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-[#121620] text-slate-200 transition hover:border-cyan-500/40 hover:text-white"
+          >
+            <User className="h-4 w-4" />
+          </Link>
+        </nav>
+      </div>
+    </header>
+  );
+}

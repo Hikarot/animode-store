@@ -1,0 +1,361 @@
+"use client";
+
+import React, { useState, use } from "react";
+import Link from "next/link";
+import {
+  ArrowLeft,
+  Heart,
+  ShoppingBag,
+  ZoomIn,
+  ShieldCheck,
+  Clock,
+  Star,
+  X,
+  Check,
+  MessageSquare,
+} from "lucide-react";
+import {
+  calcDeposit30,
+  formatVND,
+} from "@/data/mockProducts";
+import { useStore } from "@/context/StoreContext";
+import { Navbar } from "@/components/Navbar";
+import { FigureVisual } from "@/components/FigureVisual";
+import { CartDrawer } from "@/components/CartDrawer";
+
+export default function ProductDetailPage({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  const { slug } = use(params);
+  const {
+    products,
+    cart,
+    cartOpen,
+    setCartOpen,
+    addToCart,
+    updateCartQty,
+    removeFromCart,
+    wishlist,
+    toggleWishlist,
+  } = useStore();
+
+  const product = products.find((p) => p.slug === slug) ?? products[0];
+
+  const [selectedVariantIdx, setSelectedVariantIdx] = useState(0);
+  const [selectedGalleryIdx, setSelectedGalleryIdx] = useState(0);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
+
+  const variant = product.variants[selectedVariantIdx] ?? product.variants[0];
+  const isPreOrder = variant.status === "PRE_ORDER";
+  const isSoldOut = variant.status === "SOLD_OUT";
+  const deposit = calcDeposit30(variant.price);
+  const wishlisted = wishlist.includes(product.id);
+
+  const handleAddToCart = () => {
+    addToCart(product, variant);
+  };
+
+  return (
+    <div className="min-h-screen bg-[#090B10]">
+      <Navbar
+        cartCount={cart.reduce((s, i) => s + i.quantity, 0)}
+        wishlistCount={wishlisted ? 1 : 0}
+        onOpenCart={() => setCartOpen(true)}
+      />
+
+      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+        {/* Breadcrumb */}
+        <div className="mb-6 flex items-center gap-2 text-xs text-slate-400">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-1.5 text-cyan-400 hover:underline"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Trang chủ
+          </Link>
+          <span>/</span>
+          <span>{product.category}</span>
+          <span>/</span>
+          <span className="truncate text-slate-200">{product.name}</span>
+        </div>
+
+        <div className="grid gap-10 lg:grid-cols-12">
+          {/* LEFT: Gallery Showcase */}
+          <div className="space-y-4 lg:col-span-6">
+            <div className="group relative aspect-[4/5] overflow-hidden rounded-3xl border border-white/10 bg-[#121620]">
+              <FigureVisual
+                product={product}
+                size="lg"
+                label={product.galleryLabels[selectedGalleryIdx]}
+                className="h-full w-full"
+              />
+              <button
+                type="button"
+                onClick={() => setLightboxOpen(true)}
+                className="absolute bottom-4 right-4 flex items-center gap-1.5 rounded-xl border border-white/15 bg-black/65 px-3.5 py-2 text-xs font-semibold text-white backdrop-blur-md transition hover:border-cyan-400/60 hover:text-cyan-300"
+              >
+                <ZoomIn className="h-4 w-4" />
+                Phóng to chi tiết
+              </button>
+            </div>
+
+            {/* Thumbnails */}
+            <div className="grid grid-cols-4 gap-3">
+              {product.galleryLabels.map((label, idx) => (
+                <button
+                  key={label}
+                  type="button"
+                  onClick={() => setSelectedGalleryIdx(idx)}
+                  className={`overflow-hidden rounded-xl border p-2 text-center transition ${
+                    selectedGalleryIdx === idx
+                      ? "border-cyan-400 bg-cyan-500/10"
+                      : "border-white/10 bg-[#121620] hover:border-white/25"
+                  }`}
+                >
+                  <div
+                    className={`mb-1.5 h-12 w-full rounded-lg bg-gradient-to-br ${product.accentGradient}`}
+                  />
+                  <span className="block truncate text-[11px] text-slate-300">
+                    {label}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* RIGHT: Info, Variants & Pre-order Box */}
+          <div className="space-y-6 lg:col-span-6">
+            <div>
+              <div className="flex items-center gap-2.5">
+                <span className="rounded-lg bg-cyan-500/15 px-2.5 py-1 text-xs font-bold uppercase tracking-wider text-cyan-400">
+                  {product.brand}
+                </span>
+                <span className="text-xs text-slate-400">
+                  Series: <strong className="text-slate-200">{product.series}</strong>
+                </span>
+              </div>
+
+              <h1 className="mt-3 font-display text-2xl font-bold leading-snug text-white sm:text-3xl">
+                {product.name}
+              </h1>
+
+              <div className="mt-2 flex items-center gap-4 text-xs text-slate-400">
+                <span className="flex items-center gap-1 font-semibold text-amber-400">
+                  <Star className="h-4 w-4 fill-current" />
+                  {product.rating} ({product.reviewCount} đánh giá)
+                </span>
+                <span>Tình trạng: {product.condition}</span>
+                <span>Tỉ lệ: {product.scale}</span>
+              </div>
+            </div>
+
+            {/* Price & Deposit Box */}
+            <div className="rounded-2xl border border-white/10 bg-[#121620] p-5">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <div>
+                  <span className="text-xs uppercase tracking-wider text-slate-400">
+                    {isPreOrder ? "Giá dự kiến" : "Giá bán"}
+                  </span>
+                  <div className="mt-0.5 flex items-baseline gap-2.5">
+                    <span className="font-display text-3xl font-bold text-white tabular-nums">
+                      {formatVND(variant.price)}
+                    </span>
+                    {variant.compareAtPrice && (
+                      <span className="text-sm text-slate-500 line-through tabular-nums">
+                        {formatVND(variant.compareAtPrice)}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <span
+                  className={`rounded-lg px-3 py-1 text-xs font-bold uppercase ${
+                    isSoldOut
+                      ? "bg-rose-500/20 text-rose-300"
+                      : isPreOrder
+                        ? "bg-amber-400/20 text-amber-300"
+                        : "bg-emerald-500/20 text-emerald-300"
+                  }`}
+                >
+                  {isSoldOut
+                    ? "Hết hàng"
+                    : isPreOrder
+                      ? `Pre-order • Còn ${variant.stock} slot`
+                      : `Có sẵn • Còn ${variant.stock} sp`}
+                </span>
+              </div>
+
+              {isPreOrder && (
+                <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl border border-amber-400/25 bg-amber-400/10 p-3.5 text-xs">
+                  <div>
+                    <span className="text-amber-200/80">Đặt cọc hôm nay (30%)</span>
+                    <p className="mt-0.5 font-display text-lg font-bold text-amber-300 tabular-nums">
+                      {formatVND(deposit)}
+                    </p>
+                  </div>
+                  <div>
+                    <span className="text-slate-300">Còn lại khi hàng về (70%)</span>
+                    <p className="mt-0.5 font-display text-lg font-bold text-white tabular-nums">
+                      {formatVND(variant.price - deposit)}
+                    </p>
+                  </div>
+                  <div className="col-span-2 flex items-center gap-1.5 border-t border-amber-400/20 pt-2 text-amber-200">
+                    <Clock className="h-3.5 w-3.5" />
+                    <span>
+                      Phát hành dự kiến: <strong>{product.releaseDate}</strong>
+                    </span>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Variant Selector */}
+            <div>
+              <p className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-slate-400">
+                Chọn phiên bản ({product.variants.length})
+              </p>
+              <div className="flex flex-wrap gap-2.5">
+                {product.variants.map((v, idx) => (
+                  <button
+                    key={v.id}
+                    type="button"
+                    onClick={() => setSelectedVariantIdx(idx)}
+                    className={`flex items-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-semibold transition ${
+                      selectedVariantIdx === idx
+                        ? "border-cyan-400 bg-cyan-500/15 text-white"
+                        : "border-white/10 bg-[#121620] text-slate-300 hover:border-white/25"
+                    }`}
+                  >
+                    {selectedVariantIdx === idx && (
+                      <Check className="h-3.5 w-3.5 text-cyan-400" />
+                    )}
+                    <span>{v.name}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* CTA Buttons */}
+            <div className="flex gap-3">
+              <button
+                type="button"
+                disabled={isSoldOut}
+                onClick={handleAddToCart}
+                className={`flex flex-1 items-center justify-center gap-2 rounded-xl py-4 text-sm font-bold uppercase tracking-wide transition ${
+                  isSoldOut
+                    ? "cursor-not-allowed bg-white/10 text-slate-500"
+                    : isPreOrder
+                      ? "bg-amber-400 text-slate-950 shadow-[0_0_24px_rgba(245,158,11,0.35)] hover:bg-amber-300"
+                      : "bg-cyan-400 text-slate-950 shadow-[0_0_24px_rgba(6,182,212,0.4)] hover:bg-cyan-300"
+                }`}
+              >
+                <ShoppingBag className="h-4 w-4" />
+                {isSoldOut
+                  ? "Tạm hết hàng"
+                  : isPreOrder
+                    ? `Đặt cọc 30% (${formatVND(deposit)})`
+                    : "Thêm vào giỏ hàng"}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => toggleWishlist(product.id)}
+                className={`flex w-14 items-center justify-center rounded-xl border transition ${
+                  wishlisted
+                    ? "border-rose-500/50 bg-rose-500/15 text-rose-400"
+                    : "border-white/15 bg-[#121620] text-slate-300 hover:border-rose-400/50 hover:text-rose-400"
+                }`}
+              >
+                <Heart className={`h-5 w-5 ${wishlisted ? "fill-current" : ""}`} />
+              </button>
+            </div>
+
+            {/* Description & Specs Table */}
+            <div className="space-y-4 rounded-2xl border border-white/10 bg-[#121620] p-5">
+              <h3 className="font-display text-sm font-bold uppercase tracking-wider text-white">
+                Thông số kỹ thuật
+              </h3>
+              <p className="text-sm leading-relaxed text-slate-300">
+                {product.description}
+              </p>
+              <div className="grid grid-cols-2 gap-y-2.5 border-t border-white/10 pt-3 text-xs">
+                <span className="text-slate-400">Hãng sản xuất</span>
+                <span className="font-medium text-white">{product.brand}</span>
+                <span className="text-slate-400">Tỉ lệ (Scale)</span>
+                <span className="font-medium text-white">{product.scale}</span>
+                <span className="text-slate-400">Chất liệu</span>
+                <span className="font-medium text-white">{product.material}</span>
+                <span className="text-slate-400">Kích thước</span>
+                <span className="font-medium text-white">{product.dimensions}</span>
+                <span className="text-slate-400">Tình trạng</span>
+                <span className="flex items-center gap-1 font-medium text-emerald-400">
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                  {product.condition} Chính hãng
+                </span>
+              </div>
+            </div>
+
+            {/* Sample Review & Shop Reply */}
+            <div className="rounded-2xl border border-white/10 bg-[#121620] p-5 space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="flex items-center gap-2 font-display text-sm font-bold text-white">
+                  <MessageSquare className="h-4 w-4 text-cyan-400" />
+                  Đánh giá & Hỏi đáp ({product.reviewCount})
+                </h3>
+              </div>
+              <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3.5 text-xs space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold text-white">Minh Khôi • Đã mua hàng</span>
+                  <span className="text-amber-400">★★★★★</span>
+                </div>
+                <p className="text-slate-300">
+                  Shop đóng gói double-box cực kỹ, hộp không móp góc nào. Đặt cọc 30% xong theo dõi tiến độ rất yên tâm.
+                </p>
+                <div className="rounded-lg border-l-2 border-cyan-400 bg-cyan-500/10 p-2.5 text-slate-200">
+                  <strong className="text-cyan-400">AniMode Shop:</strong> Cảm ơn bạn đã tin tưởng và ủng hộ AniMode ạ!
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+
+      {/* Lightbox Modal */}
+      {lightboxOpen && (
+        <div
+          onClick={() => setLightboxOpen(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4 backdrop-blur-md"
+        >
+          <button
+            type="button"
+            onClick={() => setLightboxOpen(false)}
+            className="absolute right-5 top-5 rounded-full bg-white/10 p-2.5 text-white hover:bg-white/20"
+          >
+            <X className="h-6 w-6" />
+          </button>
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="aspect-[4/5] w-full max-w-lg overflow-hidden rounded-3xl border border-cyan-500/40"
+          >
+            <FigureVisual
+              product={product}
+              size="lg"
+              label={`Zoom: ${product.galleryLabels[selectedGalleryIdx]}`}
+              className="h-full w-full"
+            />
+          </div>
+        </div>
+      )}
+
+      <CartDrawer
+        isOpen={cartOpen}
+        onClose={() => setCartOpen(false)}
+        items={cart}
+        onUpdateQty={updateCartQty}
+        onRemove={removeFromCart}
+      />
+    </div>
+  );
+}

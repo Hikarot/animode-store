@@ -1,0 +1,108 @@
+import { createClient } from "@/lib/supabase/client";
+import { MOCK_PRODUCTS, ProductItem, ProductStatus } from "@/data/mockProducts";
+
+const CATEGORY_GRADIENTS: Record<string, string> = {
+  "Scale Figure": "from-cyan-500/30 via-blue-600/20 to-slate-900",
+  "Gunpla / Mecha": "from-amber-500/25 via-yellow-600/15 to-slate-900",
+  "Resin / GK": "from-rose-500/30 via-red-700/20 to-slate-900",
+  Nendoroid: "from-sky-400/25 via-indigo-500/20 to-slate-900",
+  "Die-cast": "from-orange-500/25 via-slate-700/30 to-slate-900",
+};
+
+export async function fetchCatalogProducts(): Promise<{
+  products: ProductItem[];
+  source: "supabase" | "fallback";
+}> {
+  try {
+    const supabase = createClient();
+    const { data, error } = await supabase
+      .from("products")
+      .select(
+        `
+        id, slug, name, description, scale, material, dimensions, condition, release_date_text, preorder_deadline, is_featured,
+        categories ( name ),
+        brands ( name ),
+        series ( name ),
+        product_variants ( id, variant_name, price, compare_at_price, status, stock_quantity ),
+        product_images ( image_url, is_primary, sort_order )
+      `
+      )
+      .eq("is_active", true)
+      .order("created_at", { ascending: true });
+
+    if (error || !data || data.length === 0) {
+      return { products: MOCK_PRODUCTS, source: "fallback" };
+    }
+
+    const mapped: ProductItem[] = data.map((row) => {
+      const catName =
+        (Array.isArray(row.categories)
+          ? row.categories[0]?.name
+          : (row.categories as { name?: string } | null)?.name) ?? "Scale Figure";
+      const brandName =
+        (Array.isArray(row.brands)
+          ? row.brands[0]?.name
+          : (row.brands as { name?: string } | null)?.name) ?? "AniMode";
+      const seriesName =
+        (Array.isArray(row.series)
+          ? row.series[0]?.name
+          : (row.series as { name?: string } | null)?.name) ?? "Original";
+
+      const variants = (row.product_variants ?? []).map((v) => ({
+        id: v.id,
+        name: v.variant_name,
+        price: v.price,
+        compareAtPrice: v.compare_at_price ?? undefined,
+        status: v.status as ProductStatus,
+        stock: v.stock_quantity,
+      }));
+
+      const images = (row.product_images ?? []) as {
+        image_url: string;
+        is_primary: boolean;
+        sort_order: number;
+      }[];
+      const primaryImg =
+        images.find((im) => im.is_primary)?.image_url ?? images[0]?.image_url;
+
+      return {
+        id: row.id,
+        slug: row.slug,
+        name: row.name,
+        brand: brandName,
+        series: seriesName,
+        category: catName as ProductItem["category"],
+        scale: row.scale ?? "Non-scale",
+        material: row.material ?? "PVC / ABS",
+        dimensions: row.dimensions ?? "Đang cập nhật",
+        condition: (row.condition as "MISB" | "BIB") ?? "MISB",
+        releaseDate: row.release_date_text ?? "Đang cập nhật",
+        preorderDeadline: row.preorder_deadline ?? undefined,
+        accentGradient:
+          CATEGORY_GRADIENTS[catName] ??
+          "from-cyan-500/30 via-blue-600/20 to-slate-900",
+        imageUrl: primaryImg,
+        rating: 4.9,
+        reviewCount: 24,
+        description: row.description ?? "",
+        galleryLabels: ["Góc chính diện", "Cận chi tiết", "Góc nghiêng", "Hộp nguyên seal"],
+        variants:
+          variants.length > 0
+            ? variants
+            : [
+                {
+                  id: `${row.id}-std`,
+                  name: "Standard",
+                  price: 0,
+                  status: "SOLD_OUT",
+                  stock: 0,
+                },
+              ],
+      };
+    });
+
+    return { products: mapped, source: "supabase" };
+  } catch {
+    return { products: MOCK_PRODUCTS, source: "fallback" };
+  }
+}
