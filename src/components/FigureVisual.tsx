@@ -47,6 +47,8 @@ export function FigureVisual({
             ? Box
             : Sparkles;
 
+  const shortTitle = product.name.split("—")[0].trim();
+
   return (
     <div
       className={`relative overflow-hidden bg-gradient-to-br ${product.accentGradient} ${className}`}
@@ -60,31 +62,34 @@ export function FigureVisual({
           backgroundSize: "24px 24px",
         }}
       />
-      <div className="pointer-events-none absolute -top-12 left-1/2 h-40 w-40 -translate-x-1/2 rounded-full bg-cyan-400/20 blur-3xl" />
+      <div className="pointer-events-none absolute -top-12 left-1/2 h-44 w-44 -translate-x-1/2 rounded-full bg-white/15 blur-3xl" />
 
-      {/* Center Pedestal & Emblem */}
+      {/* Center Pedestal & Character Nameplate */}
       <div className="relative flex h-full w-full flex-col items-center justify-center p-5 text-center">
         <div
-          className={`mb-3 flex items-center justify-center rounded-2xl border border-white/15 bg-black/35 backdrop-blur-md shadow-inner transition-transform duration-500 group-hover:scale-110 ${
+          className={`mb-3 flex items-center justify-center rounded-2xl border border-white/20 bg-black/40 backdrop-blur-md shadow-inner transition-transform duration-500 group-hover:scale-110 ${
             size === "lg" ? "h-28 w-28" : "h-16 w-16"
           }`}
         >
           <Icon
             className={`${
               size === "lg" ? "h-12 w-12" : "h-7 w-7"
-            } text-cyan-300 drop-shadow-[0_0_12px_rgba(6,182,212,0.65)]`}
+            } text-white drop-shadow-[0_0_12px_rgba(255,255,255,0.45)]`}
           />
         </div>
 
-        <span className="font-display text-[11px] font-semibold uppercase tracking-[0.2em] text-cyan-300/90">
+        <span className="font-display text-[10px] font-semibold uppercase tracking-[0.2em] text-cyan-200/90">
           {product.series}
         </span>
         <span
-          className={`mt-1 font-display font-bold tracking-tight text-white/90 ${
+          className={`mt-1 line-clamp-2 font-display font-bold tracking-tight text-white ${
             size === "lg" ? "text-xl" : "text-sm"
           }`}
         >
-          {product.scale} • {product.category}
+          {shortTitle}
+        </span>
+        <span className="mt-1.5 rounded-full border border-white/15 bg-black/40 px-2.5 py-0.5 text-[10px] text-slate-300">
+          {product.scale} • {product.material}
         </span>
 
         {label && (
@@ -94,7 +99,7 @@ export function FigureVisual({
         )}
 
         {/* Illuminated Display Pedestal */}
-        <div className="mt-5 h-1.5 w-28 rounded-full bg-gradient-to-r from-transparent via-cyan-400/60 to-transparent blur-[1px]" />
+        <div className="mt-4 h-1.5 w-28 rounded-full bg-gradient-to-r from-transparent via-cyan-300/70 to-transparent blur-[1px]" />
       </div>
     </div>
   );
