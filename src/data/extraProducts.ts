@@ -15,7 +15,7 @@ interface CompactSeed {
   stock: number;
   releaseDate: string;
   gradient: string;
-  imageUrl?: string;
+  imageUrl: string;
 }
 
 const COMPACT_SEEDS: CompactSeed[] = [
@@ -86,6 +86,7 @@ const COMPACT_SEEDS: CompactSeed[] = [
     stock: 15,
     releaseDate: "Q3 / 2027",
     gradient: "from-violet-500/40 via-purple-700/25 to-slate-900",
+    imageUrl: "/images/products/raiden-shogun.jpg",
   },
   {
     id: "prod-13",
@@ -119,6 +120,7 @@ const COMPACT_SEEDS: CompactSeed[] = [
     stock: 3,
     releaseDate: "Có sẵn tại kho",
     gradient: "from-fuchsia-500/30 via-slate-700/30 to-slate-950",
+    imageUrl: "/images/products/mai-bunny.jpg",
   },
   {
     id: "prod-15",
@@ -135,6 +137,7 @@ const COMPACT_SEEDS: CompactSeed[] = [
     stock: 9,
     releaseDate: "Q1 / 2027",
     gradient: "from-pink-500/35 via-cyan-500/25 to-slate-900",
+    imageUrl: "/images/products/lucy-cyberpunk.jpg",
   },
   {
     id: "prod-16",
@@ -151,6 +154,7 @@ const COMPACT_SEEDS: CompactSeed[] = [
     stock: 11,
     releaseDate: "Q2 / 2027",
     gradient: "from-red-600/35 via-amber-500/15 to-slate-950",
+    imageUrl: "/images/products/makima-coat.jpg",
   },
 
   // --- GUNPLA / MECHA (+9 = 11) ---
@@ -169,6 +173,7 @@ const COMPACT_SEEDS: CompactSeed[] = [
     stock: 4,
     releaseDate: "Có sẵn tại kho",
     gradient: "from-blue-500/35 via-red-500/20 to-slate-900",
+    imageUrl: "/images/products/pg-rx78-2.jpg",
   },
   {
     id: "prod-18",
@@ -185,6 +190,7 @@ const COMPACT_SEEDS: CompactSeed[] = [
     stock: 15,
     releaseDate: "Có sẵn tại kho",
     gradient: "from-amber-400/30 via-slate-600/30 to-slate-950",
+    imageUrl: "/images/products/mg-barbatos.jpg",
   },
   {
     id: "prod-19",
@@ -201,6 +207,7 @@ const COMPACT_SEEDS: CompactSeed[] = [
     stock: 12,
     releaseDate: "Có sẵn tại kho",
     gradient: "from-indigo-500/40 via-sky-400/20 to-slate-900",
+    imageUrl: "/images/products/rg-hi-nu.jpg",
   },
   {
     id: "prod-20",
@@ -217,6 +224,7 @@ const COMPACT_SEEDS: CompactSeed[] = [
     stock: 7,
     releaseDate: "Có sẵn tại kho",
     gradient: "from-red-600/40 via-orange-500/20 to-slate-900",
+    imageUrl: "/images/products/mg-sazabi.jpg",
   },
   {
     id: "prod-21",
@@ -233,6 +241,7 @@ const COMPACT_SEEDS: CompactSeed[] = [
     stock: 5,
     releaseDate: "Q2 / 2027",
     gradient: "from-rose-500/40 via-cyan-500/20 to-slate-900",
+    imageUrl: "/images/products/metal-build-destiny.jpg",
   },
   {
     id: "prod-22",
@@ -249,6 +258,7 @@ const COMPACT_SEEDS: CompactSeed[] = [
     stock: 8,
     releaseDate: "Q1 / 2027",
     gradient: "from-red-500/35 via-rose-500/30 to-zinc-900",
+    imageUrl: "/images/products/rg-sazabi-plating.svg",
   },
   {
     id: "prod-23",
@@ -265,6 +275,7 @@ const COMPACT_SEEDS: CompactSeed[] = [
     stock: 3,
     releaseDate: "Có sẵn tại kho",
     gradient: "from-emerald-400/35 via-teal-500/20 to-slate-900",
+    imageUrl: "/images/products/mgex-unicorn-led.jpg",
   },
   {
     id: "prod-24",
@@ -281,6 +292,7 @@ const COMPACT_SEEDS: CompactSeed[] = [
     stock: 22,
     releaseDate: "Có sẵn tại kho",
     gradient: "from-yellow-400/30 via-blue-500/25 to-slate-900",
+    imageUrl: "/images/products/hg-mighty-strike-freedom.jpg",
   },
   {
     id: "prod-25",
@@ -297,6 +309,7 @@ const COMPACT_SEEDS: CompactSeed[] = [
     stock: 10,
     releaseDate: "Q1 / 2027",
     gradient: "from-red-500/40 via-amber-400/25 to-slate-950",
+    imageUrl: "/images/products/takeda-shingen-mecha.svg",
   },
 
   // --- RESIN / GK (+10 = 11) ---
@@ -315,6 +328,7 @@ const COMPACT_SEEDS: CompactSeed[] = [
     stock: 5,
     releaseDate: "Q3 / 2027",
     gradient: "from-slate-200/25 via-purple-500/30 to-slate-900",
+    imageUrl: "/images/products/luffy-gear5-resin.svg",
   },
   {
     id: "prod-27",
@@ -331,6 +345,7 @@ const COMPACT_SEEDS: CompactSeed[] = [
     stock: 3,
     releaseDate: "Q4 / 2027",
     gradient: "from-zinc-500/35 via-red-800/30 to-black",
+    imageUrl: "/images/products/guts-berserker-resin.jpg",
   },
   {
     id: "prod-28",
@@ -347,6 +362,7 @@ const COMPACT_SEEDS: CompactSeed[] = [
     stock: 6,
     releaseDate: "Q2 / 2027",
     gradient: "from-emerald-500/40 via-lime-500/15 to-slate-950",
+    imageUrl: "/images/products/zoro-ashura-resin.svg",
   },
   {
     id: "prod-29",
@@ -363,6 +379,7 @@ const COMPACT_SEEDS: CompactSeed[] = [
     stock: 2,
     releaseDate: "Có sẵn tại kho",
     gradient: "from-orange-600/40 via-red-700/25 to-slate-950",
+    imageUrl: "/images/products/itachi-susanoo-resin.svg",
   },
   {
     id: "prod-30",
@@ -379,6 +396,7 @@ const COMPACT_SEEDS: CompactSeed[] = [
     stock: 4,
     releaseDate: "Q3 / 2027",
     gradient: "from-rose-700/45 via-pink-600/20 to-slate-950",
+    imageUrl: "/images/products/sukuna-shrine-resin.svg",
   },
   {
     id: "prod-31",
@@ -395,6 +413,7 @@ const COMPACT_SEEDS: CompactSeed[] = [
     stock: 2,
     releaseDate: "Q4 / 2027",
     gradient: "from-teal-500/30 via-slate-600/35 to-black",
+    imageUrl: "/images/products/sephiroth-resin.svg",
   },
   {
     id: "prod-32",
@@ -411,6 +430,7 @@ const COMPACT_SEEDS: CompactSeed[] = [
     stock: 3,
     releaseDate: "Có sẵn tại kho",
     gradient: "from-red-600/40 via-amber-400/30 to-slate-900",
+    imageUrl: "/images/products/iron-man-mk85.svg",
   },
   {
     id: "prod-33",
@@ -427,6 +447,7 @@ const COMPACT_SEEDS: CompactSeed[] = [
     stock: 2,
     releaseDate: "Có sẵn tại kho",
     gradient: "from-slate-500/35 via-amber-500/15 to-black",
+    imageUrl: "/images/products/batman-battinson.svg",
   },
   {
     id: "prod-34",
@@ -443,6 +464,7 @@ const COMPACT_SEEDS: CompactSeed[] = [
     stock: 5,
     releaseDate: "Q2 / 2027",
     gradient: "from-indigo-700/40 via-red-600/20 to-black",
+    imageUrl: "/images/products/ichigo-mugetsu-resin.svg",
   },
   {
     id: "prod-35",
@@ -459,6 +481,7 @@ const COMPACT_SEEDS: CompactSeed[] = [
     stock: 4,
     releaseDate: "Q3 / 2027",
     gradient: "from-sky-300/35 via-blue-600/25 to-slate-950",
+    imageUrl: "/images/products/goku-ui-resin.svg",
   },
 
   // --- NENDOROID (+10 = 11) ---
@@ -477,6 +500,7 @@ const COMPACT_SEEDS: CompactSeed[] = [
     stock: 11,
     releaseDate: "Có sẵn tại kho",
     gradient: "from-purple-500/35 via-indigo-500/20 to-slate-900",
+    imageUrl: "/images/products/nendoroid-fern.svg",
   },
   {
     id: "prod-37",
@@ -493,6 +517,7 @@ const COMPACT_SEEDS: CompactSeed[] = [
     stock: 18,
     releaseDate: "Có sẵn tại kho",
     gradient: "from-pink-400/35 via-emerald-400/20 to-slate-900",
+    imageUrl: "/images/products/nendoroid-anya.svg",
   },
   {
     id: "prod-38",
@@ -509,6 +534,7 @@ const COMPACT_SEEDS: CompactSeed[] = [
     stock: 9,
     releaseDate: "Có sẵn tại kho",
     gradient: "from-cyan-400/35 via-sky-500/20 to-slate-900",
+    imageUrl: "/images/products/nendoroid-gojo-hs.svg",
   },
   {
     id: "prod-39",
@@ -525,6 +551,7 @@ const COMPACT_SEEDS: CompactSeed[] = [
     stock: 14,
     releaseDate: "Có sẵn tại kho",
     gradient: "from-fuchsia-400/35 via-yellow-400/15 to-slate-900",
+    imageUrl: "/images/products/nendoroid-bocchi.svg",
   },
   {
     id: "prod-40",
@@ -541,6 +568,7 @@ const COMPACT_SEEDS: CompactSeed[] = [
     stock: 20,
     releaseDate: "Q1 / 2027",
     gradient: "from-emerald-500/35 via-rose-400/20 to-slate-900",
+    imageUrl: "/images/products/nendoroid-maomao.svg",
   },
   {
     id: "prod-41",
@@ -557,6 +585,7 @@ const COMPACT_SEEDS: CompactSeed[] = [
     stock: 6,
     releaseDate: "Có sẵn tại kho",
     gradient: "from-blue-400/35 via-cyan-300/20 to-slate-900",
+    imageUrl: "/images/products/nendoroid-gura.svg",
   },
   {
     id: "prod-42",
@@ -573,6 +602,7 @@ const COMPACT_SEEDS: CompactSeed[] = [
     stock: 8,
     releaseDate: "Có sẵn tại kho",
     gradient: "from-orange-500/35 via-red-600/20 to-slate-900",
+    imageUrl: "/images/products/nendoroid-denji.svg",
   },
   {
     id: "prod-43",
@@ -589,6 +619,7 @@ const COMPACT_SEEDS: CompactSeed[] = [
     stock: 16,
     releaseDate: "Q2 / 2027",
     gradient: "from-blue-500/40 via-indigo-400/25 to-slate-900",
+    imageUrl: "/images/products/nendoroid-furina.svg",
   },
   {
     id: "prod-44",
@@ -605,6 +636,7 @@ const COMPACT_SEEDS: CompactSeed[] = [
     stock: 7,
     releaseDate: "Có sẵn tại kho",
     gradient: "from-slate-300/25 via-zinc-600/30 to-black",
+    imageUrl: "/images/products/nendoroid-2b.svg",
   },
   {
     id: "prod-45",
@@ -621,6 +653,7 @@ const COMPACT_SEEDS: CompactSeed[] = [
     stock: 15,
     releaseDate: "Q1 / 2027",
     gradient: "from-red-500/35 via-yellow-400/25 to-slate-900",
+    imageUrl: "/images/products/nendoroid-luffy.svg",
   },
 
   // --- DIE-CAST (+10 = 11) ---
@@ -639,6 +672,7 @@ const COMPACT_SEEDS: CompactSeed[] = [
     stock: 3,
     releaseDate: "Có sẵn tại kho",
     gradient: "from-blue-600/40 via-cyan-500/20 to-slate-950",
+    imageUrl: "/images/products/bugatti-chiron.svg",
   },
   {
     id: "prod-47",
@@ -655,6 +689,7 @@ const COMPACT_SEEDS: CompactSeed[] = [
     stock: 5,
     releaseDate: "Có sẵn tại kho",
     gradient: "from-emerald-400/35 via-slate-500/25 to-slate-900",
+    imageUrl: "/images/products/porsche-911-gt3rs.svg",
   },
   {
     id: "prod-48",
@@ -671,6 +706,7 @@ const COMPACT_SEEDS: CompactSeed[] = [
     stock: 6,
     releaseDate: "Q1 / 2027",
     gradient: "from-sky-500/40 via-blue-700/25 to-slate-950",
+    imageUrl: "/images/products/nissan-gtr-r34.svg",
   },
   {
     id: "prod-49",
@@ -687,6 +723,7 @@ const COMPACT_SEEDS: CompactSeed[] = [
     stock: 8,
     releaseDate: "Có sẵn tại kho",
     gradient: "from-red-600/45 via-rose-500/20 to-slate-950",
+    imageUrl: "/images/products/ferrari-sf90.svg",
   },
   {
     id: "prod-50",
@@ -703,6 +740,7 @@ const COMPACT_SEEDS: CompactSeed[] = [
     stock: 4,
     releaseDate: "Q2 / 2027",
     gradient: "from-orange-500/45 via-amber-500/20 to-slate-950",
+    imageUrl: "/images/products/koenigsegg-jesko.svg",
   },
   {
     id: "prod-51",
@@ -719,6 +757,7 @@ const COMPACT_SEEDS: CompactSeed[] = [
     stock: 4,
     releaseDate: "Có sẵn tại kho",
     gradient: "from-slate-400/35 via-cyan-600/20 to-slate-950",
+    imageUrl: "/images/products/mazda-rx7-fd3s.svg",
   },
   {
     id: "prod-52",
@@ -735,6 +774,7 @@ const COMPACT_SEEDS: CompactSeed[] = [
     stock: 3,
     releaseDate: "Có sẵn tại kho",
     gradient: "from-yellow-400/40 via-amber-500/20 to-slate-950",
+    imageUrl: "/images/products/mclaren-p1-gtr.svg",
   },
   {
     id: "prod-53",
@@ -751,6 +791,7 @@ const COMPACT_SEEDS: CompactSeed[] = [
     stock: 3,
     releaseDate: "Q3 / 2027",
     gradient: "from-zinc-400/30 via-teal-500/20 to-black",
+    imageUrl: "/images/products/pagani-huayra-r.svg",
   },
   {
     id: "prod-54",
@@ -767,6 +808,7 @@ const COMPACT_SEEDS: CompactSeed[] = [
     stock: 6,
     releaseDate: "Có sẵn tại kho",
     gradient: "from-slate-200/30 via-sky-500/20 to-slate-900",
+    imageUrl: "/images/products/toyota-supra-mk4.svg",
   },
   {
     id: "prod-55",
@@ -783,6 +825,7 @@ const COMPACT_SEEDS: CompactSeed[] = [
     stock: 5,
     releaseDate: "Q2 / 2027",
     gradient: "from-lime-400/40 via-emerald-600/20 to-slate-950",
+    imageUrl: "/images/products/lamborghini-svj-green.svg",
   },
 ];
 

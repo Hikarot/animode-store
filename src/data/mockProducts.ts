@@ -258,6 +258,8 @@ export const BRANDS = [
   "Hot Toys",
   "AUTOart",
   "Kotobukiya",
+  "Aniplex",
+  "FREEing",
 ];
 
 export const CATEGORIES = [

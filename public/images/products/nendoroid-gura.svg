@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" width="600" height="800">
+  <defs>
+    <radialGradient id="bg-nendoroidgurasvg" cx="50%" cy="42%" r="65%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.32"/>
+      <stop offset="50%" stop-color="#0284c7" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#07090e" stop-opacity="1"/>
+    </radialGradient>
+    <radialGradient id="pedestal-nendoroidgurasvg" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.55"/>
+      <stop offset="70%" stop-color="#0284c7" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#07090e" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="glass-nendoroidgurasvg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.09"/>
+      <stop offset="40%" stop-color="#ffffff" stop-opacity="0.01"/>
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.06"/>
+    </linearGradient>
+    <filter id="blur-nendoroidgurasvg" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="16"/>
+    </filter>
+  </defs>
+
+  <!-- Studio Backdrop -->
+  <rect width="600" height="800" fill="#07090e"/>
+  <rect width="600" height="800" fill="url(#bg-nendoroidgurasvg)"/>
+
+  <!-- Display Case Subtle Grid -->
+  <g stroke="#ffffff" stroke-opacity="0.035" stroke-width="1">
+    <line x1="150" y1="0" x2="150" y2="800"/>
+    <line x1="300" y1="0" x2="300" y2="800"/>
+    <line x1="450" y1="0" x2="450" y2="800"/>
+    <line x1="0" y1="200" x2="600" y2="200"/>
+    <line x1="0" y1="400" x2="600" y2="400"/>
+    <line x1="0" y1="600" x2="600" y2="600"/>
+  </g>
+
+  <!-- Rim Halo -->
+  <circle cx="300" cy="360" r="175" fill="#38bdf8" opacity="0.16" filter="url(#blur-nendoroidgurasvg)"/>
+  <circle cx="300" cy="360" r="185" fill="none" stroke="url(#glass-nendoroidgurasvg)" stroke-width="1.5"/>
+
+  <!-- Illuminated Acrylic Pedestal -->
+  <ellipse cx="300" cy="675" rx="195" ry="42" fill="url(#pedestal-nendoroidgurasvg)"/>
+  <ellipse cx="300" cy="665" rx="155" ry="26" fill="#0f1420" stroke="#38bdf8" stroke-opacity="0.5" stroke-width="2"/>
+  <ellipse cx="300" cy="659" rx="135" ry="18" fill="#171f30" stroke="#ffffff" stroke-opacity="0.15" stroke-width="1"/>
+
+  <!-- Model Artwork -->
+  
+  <!-- Clear Nendoroid Stand Arm -->
+  <rect x="235" y="618" width="130" height="22" rx="6" fill="#ffffff" fill-opacity="0.12" stroke="#ffffff" stroke-opacity="0.35"/>
+  <line x1="300" y1="490" x2="300" y2="620" stroke="#ffffff" stroke-opacity="0.35" stroke-width="8"/>
+  <path d="M205 290 C205 160, 395 160, 395 290 Z" fill="#38bdf8" stroke="#ffffff" stroke-width="3"/>
+  <!-- Chibi Body -->
+  <path d="M250 430 L350 430 L372 560 L228 560 Z" fill="#0284c7" stroke="#7dd3fc" stroke-width="2.5"/>
+  <rect x="260" y="560" width="28" height="58" rx="10" fill="#1e293b"/>
+  <rect x="312" y="560" width="28" height="58" rx="10" fill="#1e293b"/>
+  <!-- Chibi Head -->
+  <circle cx="300" cy="315" r="95" fill="#fde6d8" stroke="#1e293b" stroke-width="2"/>
+  <!-- Hair Bangs -->
+  <path d="M202 300 C205 200, 395 200, 398 300 C370 270, 345 295, 325 268 C305 300, 285 265, 265 292 C240 270, 220 285, 202 300 Z" fill="#e2e8f0"/>
+  <!-- Cute Chibi Eyes -->
+  <ellipse cx="262" cy="332" rx="15" ry="20" fill="#7dd3fc"/><ellipse cx="338" cy="332" rx="15" ry="20" fill="#7dd3fc"/>
+         <circle cx="257" cy="324" r="5" fill="#ffffff"/><circle cx="333" cy="324" r="5" fill="#ffffff"/>
+  <path d="M292 365 Q300 373 308 365" fill="none" stroke="#be185d" stroke-width="3" stroke-linecap="round"/>
+  <line x1="400" y1="250" x2="400" y2="625" stroke="#7dd3fc" stroke-width="8" stroke-linecap="round"/><circle cx="400" cy="245" r="20" fill="#7dd3fc" opacity="0.85"/>
+
+  <!-- Subtle Studio Watermark Plate -->
+  <rect x="190" y="715" width="220" height="28" rx="14" fill="#0d111a" fill-opacity="0.82" stroke="#38bdf8" stroke-opacity="0.35" stroke-width="1"/>
+  <text x="300" y="733" text-anchor="middle" fill="#e2e8f0" font-family="system-ui, -apple-system, sans-serif" font-size="11" font-weight="700" letter-spacing="1.6">NENDOROID GAWR GURA</text>
+</svg>

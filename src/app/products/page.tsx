@@ -34,7 +34,7 @@ export default function ProductsCatalogPage() {
     "NEWEST"
   );
 
-  const scales = ["ALL", "1/4", "1/7", "MGEX 1/100", "1/18", "Non-scale"];
+  const scales = ["ALL", "1/4", "1/6", "1/7", "1/8", "MGEX 1/100", "MG 1/100", "RG 1/144", "HG 1/144", "PG 1/60", "1/18", "Non-scale"];
 
   const filtered = useMemo(() => {
     const list = products.filter((p) => {

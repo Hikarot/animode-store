@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" width="600" height="800">
+  <defs>
+    <radialGradient id="bg-nissangtrr34svg" cx="50%" cy="42%" r="65%">
+      <stop offset="0%" stop-color="#0284c7" stop-opacity="0.32"/>
+      <stop offset="50%" stop-color="#3b82f6" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#07090e" stop-opacity="1"/>
+    </radialGradient>
+    <radialGradient id="pedestal-nissangtrr34svg" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#0284c7" stop-opacity="0.55"/>
+      <stop offset="70%" stop-color="#3b82f6" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#07090e" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="glass-nissangtrr34svg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.09"/>
+      <stop offset="40%" stop-color="#ffffff" stop-opacity="0.01"/>
+      <stop offset="100%" stop-color="#0284c7" stop-opacity="0.06"/>
+    </linearGradient>
+    <filter id="blur-nissangtrr34svg" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="16"/>
+    </filter>
+  </defs>
+
+  <!-- Studio Backdrop -->
+  <rect width="600" height="800" fill="#07090e"/>
+  <rect width="600" height="800" fill="url(#bg-nissangtrr34svg)"/>
+
+  <!-- Display Case Subtle Grid -->
+  <g stroke="#ffffff" stroke-opacity="0.035" stroke-width="1">
+    <line x1="150" y1="0" x2="150" y2="800"/>
+    <line x1="300" y1="0" x2="300" y2="800"/>
+    <line x1="450" y1="0" x2="450" y2="800"/>
+    <line x1="0" y1="200" x2="600" y2="200"/>
+    <line x1="0" y1="400" x2="600" y2="400"/>
+    <line x1="0" y1="600" x2="600" y2="600"/>
+  </g>
+
+  <!-- Rim Halo -->
+  <circle cx="300" cy="360" r="175" fill="#0284c7" opacity="0.16" filter="url(#blur-nissangtrr34svg)"/>
+  <circle cx="300" cy="360" r="185" fill="none" stroke="url(#glass-nissangtrr34svg)" stroke-width="1.5"/>
+
+  <!-- Illuminated Acrylic Pedestal -->
+  <ellipse cx="300" cy="675" rx="195" ry="42" fill="url(#pedestal-nissangtrr34svg)"/>
+  <ellipse cx="300" cy="665" rx="155" ry="26" fill="#0f1420" stroke="#0284c7" stroke-opacity="0.5" stroke-width="2"/>
+  <ellipse cx="300" cy="659" rx="135" ry="18" fill="#171f30" stroke="#ffffff" stroke-opacity="0.15" stroke-width="1"/>
+
+  <!-- Model Artwork -->
+  
+  <!-- Reflective Acrylic Floor Glow -->
+  <ellipse cx="300" cy="545" rx="220" ry="38" fill="#0369a1" opacity="0.26"/>
+  <path d="M165 365 L435 365 L455 385 L145 385 Z" fill="#111827" stroke="#7dd3fc" stroke-width="2"/>
+         <rect x="215" y="385" width="12" height="36" fill="#1e293b"/>
+         <rect x="373" y="385" width="12" height="36" fill="#1e293b"/>
+  <!-- Supercar Cabin & Roofline -->
+  <path d="M165 430 L215 350 L385 350 L435 430 Z" fill="#0f172a" stroke="#0369a1" stroke-width="3"/>
+  <path d="M225 362 L375 362 L405 422 L195 422 Z" fill="#1e293b" opacity="0.85"/>
+  <!-- Wide Bodywork -->
+  <path d="M85 485 C95 425, 165 415, 300 415 C435 415, 505 425, 515 485 L505 535 L95 535 Z" fill="#0369a1" stroke="#ffffff" stroke-opacity="0.35" stroke-width="2"/>
+  <rect x="275" y="416" width="50" height="118" fill="#7dd3fc" opacity="0.85"/>
+  <!-- Front Splitter & Diffuser -->
+  <rect x="115" y="512" width="370" height="22" rx="8" fill="#090b10" stroke="#7dd3fc" stroke-opacity="0.7" stroke-width="2"/>
+  <!-- Glowing LED Headlights -->
+  <path d="M108 462 L175 452 L168 474 L104 476 Z" fill="#e0f2fe" stroke="#7dd3fc" stroke-width="2"/>
+  <path d="M492 462 L425 452 L432 474 L496 476 Z" fill="#e0f2fe" stroke="#7dd3fc" stroke-width="2"/>
+  <!-- Wheels -->
+  <rect x="108" y="495" width="52" height="62" rx="14" fill="#090b10" stroke="#475569" stroke-width="3"/>
+  <rect x="440" y="495" width="52" height="62" rx="14" fill="#090b10" stroke="#475569" stroke-width="3"/>
+  <circle cx="134" cy="526" r="14" fill="none" stroke="#7dd3fc" stroke-width="2.5"/>
+  <circle cx="466" cy="526" r="14" fill="none" stroke="#7dd3fc" stroke-width="2.5"/>
+
+  <!-- Subtle Studio Watermark Plate -->
+  <rect x="190" y="715" width="220" height="28" rx="14" fill="#0d111a" fill-opacity="0.82" stroke="#0284c7" stroke-opacity="0.35" stroke-width="1"/>
+  <text x="300" y="733" text-anchor="middle" fill="#e2e8f0" font-family="system-ui, -apple-system, sans-serif" font-size="11" font-weight="700" letter-spacing="1.6">1/18 NISSAN GT-R R34</text>
+</svg>
