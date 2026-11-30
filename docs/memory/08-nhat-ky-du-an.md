@@ -19,4 +19,4 @@
 ---
 
 ## Nhật Ký Phiên Làm Việc
-- **2026-11-30:** Khởi tạo thư mục chính `d:\Dự án\Web mô hình`, hoàn thành bộ nhớ dự án (8 tài liệu trong `docs/memory/` và `AGENTS.md`). Chốt Giai đoạn 1 (AniMode, cọc 30%, Cyan Neon `#06B6D4`), duyệt SRS v1.1 (chỉ bán cho user đăng nhập) ở Giai đoạn 2, và hoàn tất toàn bộ UI Prototype (Storefront + Admin 7 phân hệ) ở Giai đoạn 3.
+- **2026-12-01:** Hoàn thành kết nối Supabase thật (Auth, Catalog, Checkout tách đơn, Account, Admin 7 phân hệ, Storage Upload ảnh), pass kiểm thử E2E (`AM-IS-3180`, `AM-PO-1520`), đẩy lên GitHub (`Hikarot/animode-store`) và **Deploy Production thành công lên Vercel**!

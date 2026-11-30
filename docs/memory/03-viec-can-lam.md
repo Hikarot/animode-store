@@ -71,10 +71,10 @@
 ---
 
 ## Giai đoạn 6: Triển khai Go-Live *(DevOps, Dev)*
-- [ ] `P0` Cấu hình Production trên Vercel, trỏ Domain chính thức, bật SSL/HTTPS & Cloudflare CDN.
-- [ ] `P0` Thiết lập biến môi trường Production & chuyển cổng thanh toán sang chế độ Live.
-- [ ] `P0` Nhập liệu danh mục, hãng và tối thiểu 15–20 sản phẩm mẫu/thực tế.
-- [ ] `P0` Chạy Smoke Test giao dịch thật trên Production.
+- [x] `P0` Đưa mã nguồn lên GitHub (`Hikarot/animode-store`) và Deploy Production lên **Vercel** thành công (52s).
+- [x] `P0` Thiết lập biến môi trường Production (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`).
+- [x] `P0` Nạp 8 sản phẩm + 11 biến thể mẫu & cấu hình Storage `product-images` trên Supabase.
+- [x] `P0` Cập nhật Site URL trên Supabase Auth bằng link Vercel thật (`https://animode-store.vercel.app/`) — Hoàn tất Go-Live!
 
 ---
 

@@ -62,8 +62,13 @@ export async function fetchCatalogProducts(): Promise<{
         is_primary: boolean;
         sort_order: number;
       }[];
+      const fallbackImage = MOCK_PRODUCTS.find(
+        (m) => m.slug === row.slug
+      )?.imageUrl;
       const primaryImg =
-        images.find((im) => im.is_primary)?.image_url ?? images[0]?.image_url;
+        images.find((im) => im.is_primary)?.image_url ??
+        images[0]?.image_url ??
+        fallbackImage;
 
       return {
         id: row.id,
