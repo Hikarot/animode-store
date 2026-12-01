@@ -1,5 +1,5 @@
 -- ============================================================
--- AniMode Store — Full 34 Models, Images, Banners, Reviews & Wishlists Seed
+-- AniMode Store — Full 55 Models Seed (Brands, Series, Products, Variants, Images)
 -- Safe to re-run (ON CONFLICT DO NOTHING)
 -- ============================================================
 
@@ -44,7 +44,14 @@ INSERT INTO public.series (name, slug) VALUES
   ('One Piece', 'one-piece'),
   ('Berserk', 'berserk'),
   ('Naruto Shippuden', 'naruto-shippuden'),
+  ('Final Fantasy VII', 'final-fantasy-vii'),
+  ('DC Comics', 'dc-comics'),
+  ('Bleach', 'bleach'),
+  ('Dragon Ball Super', 'dragon-ball-super'),
   ('SPY x FAMILY', 'spy-x-family'),
+  ('Bocchi the Rock!', 'bocchi-the-rock'),
+  ('The Apothecary Diaries', 'the-apothecary-diaries'),
+  ('Hololive', 'hololive'),
   ('JDM Legends', 'jdm-legends')
 ON CONFLICT (slug) DO NOTHING;
 
@@ -73,8 +80,19 @@ VALUES
   ('Roronoa Zoro — King of Hell Ashura 1/6', 'zoro-ashura-nine-sword-resin-1-6', 'Roronoa Zoro — King of Hell Ashura 1/6 chính hãng Prime 1 Studio (One Piece), tỉ lệ 1/6, chất liệu Resin / PU, tình trạng MISB nguyên seal từ nhà sản xuất.', (SELECT id FROM public.categories WHERE slug = 'resin-gk'), (SELECT id FROM public.brands WHERE slug = 'prime-1-studio'), (SELECT id FROM public.series WHERE slug = 'one-piece'), '1/6', 'Resin / PU', 'Cao 44 cm', 'MISB', 'Q2 / 2027', '2026-12-25T23:59:59+07:00', FALSE, TRUE),
   ('Uchiha Itachi — Tsukuyomi & Susanoo Bust', 'itachi-uchiha-susanoo-resin-1-6', 'Uchiha Itachi — Tsukuyomi & Susanoo Bust chính hãng Prime 1 Studio (Naruto Shippuden), tỉ lệ 1/6, chất liệu Resin / Translucent, tình trạng MISB nguyên seal từ nhà sản xuất.', (SELECT id FROM public.categories WHERE slug = 'resin-gk'), (SELECT id FROM public.brands WHERE slug = 'prime-1-studio'), (SELECT id FROM public.series WHERE slug = 'naruto-shippuden'), '1/6', 'Resin / Translucent', 'Cao 46 cm', 'MISB', 'Có sẵn tại kho', NULL, FALSE, TRUE),
   ('Ryomen Sukuna — Malevolent Shrine Throne', 'sukuna-malevolent-shrine-resin-1-6', 'Ryomen Sukuna — Malevolent Shrine Throne chính hãng Prime 1 Studio (Jujutsu Kaisen), tỉ lệ 1/6, chất liệu Polystone / Resin, tình trạng MISB nguyên seal từ nhà sản xuất.', (SELECT id FROM public.categories WHERE slug = 'resin-gk'), (SELECT id FROM public.brands WHERE slug = 'prime-1-studio'), (SELECT id FROM public.series WHERE slug = 'jujutsu-kaisen'), '1/6', 'Polystone / Resin', 'Cao 49 cm', 'MISB', 'Q3 / 2027', '2026-12-25T23:59:59+07:00', FALSE, TRUE),
+  ('Sephiroth — One-Winged Angel Statue', 'sephiroth-one-winged-angel-resin-1-4', 'Sephiroth — One-Winged Angel Statue chính hãng Prime 1 Studio (Final Fantasy VII), tỉ lệ 1/4, chất liệu Polystone / Resin, tình trạng MISB nguyên seal từ nhà sản xuất.', (SELECT id FROM public.categories WHERE slug = 'resin-gk'), (SELECT id FROM public.brands WHERE slug = 'prime-1-studio'), (SELECT id FROM public.series WHERE slug = 'final-fantasy-vii'), '1/4', 'Polystone / Resin', 'Cao 65 cm', 'MISB', 'Q4 / 2027', '2026-12-25T23:59:59+07:00', FALSE, TRUE),
+  ('The Batman — Battinson Deluxe & Bat-Signal', 'batman-dark-knight-armory-hot-toys', 'The Batman — Battinson Deluxe & Bat-Signal chính hãng Hot Toys (DC Comics), tỉ lệ 1/6, chất liệu Resin / Fabric, tình trạng MISB nguyên seal từ nhà sản xuất.', (SELECT id FROM public.categories WHERE slug = 'resin-gk'), (SELECT id FROM public.brands WHERE slug = 'hot-toys'), (SELECT id FROM public.series WHERE slug = 'dc-comics'), '1/6', 'Resin / Fabric', 'Cao 31 cm', 'MISB', 'Có sẵn tại kho', NULL, FALSE, TRUE),
+  ('Kurosaki Ichigo — Final Getsuga Tensho', 'ichigo-kurosaki-mugetsu-resin-1-6', 'Kurosaki Ichigo — Final Getsuga Tensho chính hãng Prime 1 Studio (Bleach), tỉ lệ 1/6, chất liệu Resin / PU, tình trạng MISB nguyên seal từ nhà sản xuất.', (SELECT id FROM public.categories WHERE slug = 'resin-gk'), (SELECT id FROM public.brands WHERE slug = 'prime-1-studio'), (SELECT id FROM public.series WHERE slug = 'bleach'), '1/6', 'Resin / PU', 'Cao 45 cm', 'MISB', 'Q2 / 2027', '2026-12-25T23:59:59+07:00', FALSE, TRUE),
+  ('Son Goku — Ultra Instinct Mastered Diorama', 'son-goku-ultra-instinct-resin-1-4', 'Son Goku — Ultra Instinct Mastered Diorama chính hãng Prime 1 Studio (Dragon Ball Super), tỉ lệ 1/4, chất liệu Polystone / LED, tình trạng MISB nguyên seal từ nhà sản xuất.', (SELECT id FROM public.categories WHERE slug = 'resin-gk'), (SELECT id FROM public.brands WHERE slug = 'prime-1-studio'), (SELECT id FROM public.series WHERE slug = 'dragon-ball-super'), '1/4', 'Polystone / LED', 'Cao 55 cm', 'MISB', 'Q3 / 2027', '2026-12-25T23:59:59+07:00', FALSE, TRUE),
   ('Nendoroid Fern — Mage Apprentice Ver.', 'nendoroid-fern-sousou-no-frieren', 'Nendoroid Fern — Mage Apprentice Ver. chính hãng Good Smile Company (Sousou no Frieren), tỉ lệ Non-scale (10 cm), chất liệu PVC / ABS, tình trạng MISB nguyên seal từ nhà sản xuất.', (SELECT id FROM public.categories WHERE slug = 'nendoroid'), (SELECT id FROM public.brands WHERE slug = 'good-smile-company'), (SELECT id FROM public.series WHERE slug = 'sousou-no-frieren'), 'Non-scale (10 cm)', 'PVC / ABS', 'Cao 10 cm', 'MISB', 'Có sẵn tại kho', NULL, FALSE, TRUE),
   ('Nendoroid Anya Forger — Eden Academy Ver.', 'nendoroid-anya-forger-spy-x-family', 'Nendoroid Anya Forger — Eden Academy Ver. chính hãng Good Smile Company (SPY x FAMILY), tỉ lệ Non-scale (10 cm), chất liệu PVC / ABS, tình trạng MISB nguyên seal từ nhà sản xuất.', (SELECT id FROM public.categories WHERE slug = 'nendoroid'), (SELECT id FROM public.brands WHERE slug = 'good-smile-company'), (SELECT id FROM public.series WHERE slug = 'spy-x-family'), 'Non-scale (10 cm)', 'PVC / ABS', 'Cao 10 cm', 'MISB', 'Có sẵn tại kho', NULL, FALSE, TRUE),
+  ('Nendoroid Gojo Satoru — Hidden Inventory Ver.', 'nendoroid-gojo-satoru-high-school-ver', 'Nendoroid Gojo Satoru — Hidden Inventory Ver. chính hãng Good Smile Company (Jujutsu Kaisen), tỉ lệ Non-scale (10 cm), chất liệu PVC / ABS, tình trạng MISB nguyên seal từ nhà sản xuất.', (SELECT id FROM public.categories WHERE slug = 'nendoroid'), (SELECT id FROM public.brands WHERE slug = 'good-smile-company'), (SELECT id FROM public.series WHERE slug = 'jujutsu-kaisen'), 'Non-scale (10 cm)', 'PVC / ABS', 'Cao 10 cm', 'MISB', 'Có sẵn tại kho', NULL, FALSE, TRUE),
+  ('Nendoroid Hitori Gotoh (Bocchi the Rock!)', 'nendoroid-bocchi-hitori-gotoh', 'Nendoroid Hitori Gotoh (Bocchi the Rock!) chính hãng Good Smile Company (Bocchi the Rock!), tỉ lệ Non-scale (10 cm), chất liệu PVC / ABS, tình trạng MISB nguyên seal từ nhà sản xuất.', (SELECT id FROM public.categories WHERE slug = 'nendoroid'), (SELECT id FROM public.brands WHERE slug = 'good-smile-company'), (SELECT id FROM public.series WHERE slug = 'bocchi-the-rock'), 'Non-scale (10 cm)', 'PVC / ABS', 'Cao 10 cm', 'MISB', 'Có sẵn tại kho', NULL, FALSE, TRUE),
+  ('Nendoroid Maomao — Garden Party Ver.', 'nendoroid-maomao-apothecary-diaries', 'Nendoroid Maomao — Garden Party Ver. chính hãng Good Smile Company (The Apothecary Diaries), tỉ lệ Non-scale (10 cm), chất liệu PVC / ABS, tình trạng MISB nguyên seal từ nhà sản xuất.', (SELECT id FROM public.categories WHERE slug = 'nendoroid'), (SELECT id FROM public.brands WHERE slug = 'good-smile-company'), (SELECT id FROM public.series WHERE slug = 'the-apothecary-diaries'), 'Non-scale (10 cm)', 'PVC / ABS', 'Cao 10 cm', 'MISB', 'Q1 / 2027', '2026-12-25T23:59:59+07:00', FALSE, TRUE),
+  ('Nendoroid Gawr Gura — Hololive EN', 'nendoroid-gawr-gura-hololive', 'Nendoroid Gawr Gura — Hololive EN chính hãng Good Smile Company (Hololive), tỉ lệ Non-scale (10 cm), chất liệu PVC / ABS, tình trạng MISB nguyên seal từ nhà sản xuất.', (SELECT id FROM public.categories WHERE slug = 'nendoroid'), (SELECT id FROM public.brands WHERE slug = 'good-smile-company'), (SELECT id FROM public.series WHERE slug = 'hololive'), 'Non-scale (10 cm)', 'PVC / ABS', 'Cao 10 cm', 'MISB', 'Có sẵn tại kho', NULL, FALSE, TRUE),
+  ('Nendoroid Denji & Pochita DX', 'nendoroid-denji-chainsaw-man', 'Nendoroid Denji & Pochita DX chính hãng Good Smile Company (Chainsaw Man), tỉ lệ Non-scale (10 cm), chất liệu PVC / ABS, tình trạng MISB nguyên seal từ nhà sản xuất.', (SELECT id FROM public.categories WHERE slug = 'nendoroid'), (SELECT id FROM public.brands WHERE slug = 'good-smile-company'), (SELECT id FROM public.series WHERE slug = 'chainsaw-man'), 'Non-scale (10 cm)', 'PVC / ABS', 'Cao 10 cm', 'MISB', 'Có sẵn tại kho', NULL, FALSE, TRUE),
+  ('Nendoroid Furina — Fontaine Hydro Archon', 'nendoroid-furina-genshin-impact', 'Nendoroid Furina — Fontaine Hydro Archon chính hãng Good Smile Company (Genshin Impact), tỉ lệ Non-scale (10 cm), chất liệu PVC / ABS, tình trạng MISB nguyên seal từ nhà sản xuất.', (SELECT id FROM public.categories WHERE slug = 'nendoroid'), (SELECT id FROM public.brands WHERE slug = 'good-smile-company'), (SELECT id FROM public.series WHERE slug = 'genshin-impact'), 'Non-scale (10 cm)', 'PVC / ABS', 'Cao 10 cm', 'MISB', 'Q2 / 2027', '2026-12-25T23:59:59+07:00', FALSE, TRUE),
+  ('Bugatti Chiron Pur Sport — Carbon / Blue 1/18', 'bugatti-chiron-pur-sport-autoart-1-18', 'Bugatti Chiron Pur Sport — Carbon / Blue 1/18 chính hãng AUTOart (Supercars Collection), tỉ lệ 1/18, chất liệu Composite / Die-cast, tình trạng MISB nguyên seal từ nhà sản xuất.', (SELECT id FROM public.categories WHERE slug = 'die-cast'), (SELECT id FROM public.brands WHERE slug = 'autoart'), (SELECT id FROM public.series WHERE slug = 'supercars-collection'), '1/18', 'Composite / Die-cast', 'Dài 25.5 cm', 'MISB', 'Có sẵn tại kho', NULL, FALSE, TRUE),
   ('Nissan Skyline GT-R (R34) Nismo Z-Tune Bayside Blue', 'nissan-gt-r-r34-z-tune-autoart-1-18', 'Nissan Skyline GT-R (R34) Nismo Z-Tune Bayside Blue chính hãng AUTOart (JDM Legends), tỉ lệ 1/18, chất liệu Composite / Die-cast, tình trạng MISB nguyên seal từ nhà sản xuất.', (SELECT id FROM public.categories WHERE slug = 'die-cast'), (SELECT id FROM public.brands WHERE slug = 'autoart'), (SELECT id FROM public.series WHERE slug = 'jdm-legends'), '1/18', 'Composite / Die-cast', 'Dài 25.5 cm', 'MISB', 'Q1 / 2027', '2026-12-25T23:59:59+07:00', FALSE, TRUE),
   ('Ferrari SF90 Stradale — Rosso Corsa 1/18', 'ferrari-sf90-stradale-bburago-1-18', 'Ferrari SF90 Stradale — Rosso Corsa 1/18 chính hãng AUTOart (Supercars Collection), tỉ lệ 1/18, chất liệu Die-cast Metal, tình trạng MISB nguyên seal từ nhà sản xuất.', (SELECT id FROM public.categories WHERE slug = 'die-cast'), (SELECT id FROM public.brands WHERE slug = 'autoart'), (SELECT id FROM public.series WHERE slug = 'supercars-collection'), '1/18', 'Die-cast Metal', 'Dài 26 cm', 'MISB', 'Có sẵn tại kho', NULL, FALSE, TRUE)
 ON CONFLICT (slug) DO NOTHING;
@@ -104,8 +122,19 @@ VALUES
   ((SELECT id FROM public.products WHERE slug = 'zoro-ashura-nine-sword-resin-1-6'), 'AM-PROD-28-STD', 'Standard Edition', 'PRE_ORDER', 11200000, NULL, 'PERCENT', 30, 6),
   ((SELECT id FROM public.products WHERE slug = 'itachi-uchiha-susanoo-resin-1-6'), 'AM-PROD-29-STD', 'Standard Edition', 'IN_STOCK', 12900000, NULL, 'PERCENT', 30, 2),
   ((SELECT id FROM public.products WHERE slug = 'sukuna-malevolent-shrine-resin-1-6'), 'AM-PROD-30-STD', 'Standard Edition', 'PRE_ORDER', 14800000, NULL, 'PERCENT', 30, 4),
+  ((SELECT id FROM public.products WHERE slug = 'sephiroth-one-winged-angel-resin-1-4'), 'AM-PROD-31-STD', 'Standard Edition', 'PRE_ORDER', 26800000, NULL, 'PERCENT', 30, 2),
+  ((SELECT id FROM public.products WHERE slug = 'batman-dark-knight-armory-hot-toys'), 'AM-PROD-33-STD', 'Standard Edition', 'IN_STOCK', 10500000, NULL, 'PERCENT', 30, 2),
+  ((SELECT id FROM public.products WHERE slug = 'ichigo-kurosaki-mugetsu-resin-1-6'), 'AM-PROD-34-STD', 'Standard Edition', 'PRE_ORDER', 13200000, NULL, 'PERCENT', 30, 5),
+  ((SELECT id FROM public.products WHERE slug = 'son-goku-ultra-instinct-resin-1-4'), 'AM-PROD-35-STD', 'Standard Edition', 'PRE_ORDER', 17900000, NULL, 'PERCENT', 30, 4),
   ((SELECT id FROM public.products WHERE slug = 'nendoroid-fern-sousou-no-frieren'), 'AM-PROD-36-STD', 'Standard Edition', 'IN_STOCK', 1320000, NULL, 'PERCENT', 30, 11),
   ((SELECT id FROM public.products WHERE slug = 'nendoroid-anya-forger-spy-x-family'), 'AM-PROD-37-STD', 'Standard Edition', 'IN_STOCK', 1250000, NULL, 'PERCENT', 30, 18),
+  ((SELECT id FROM public.products WHERE slug = 'nendoroid-gojo-satoru-high-school-ver'), 'AM-PROD-38-STD', 'Standard Edition', 'IN_STOCK', 1450000, NULL, 'PERCENT', 30, 9),
+  ((SELECT id FROM public.products WHERE slug = 'nendoroid-bocchi-hitori-gotoh'), 'AM-PROD-39-STD', 'Standard Edition', 'IN_STOCK', 1290000, NULL, 'PERCENT', 30, 14),
+  ((SELECT id FROM public.products WHERE slug = 'nendoroid-maomao-apothecary-diaries'), 'AM-PROD-40-STD', 'Standard Edition', 'PRE_ORDER', 1380000, NULL, 'PERCENT', 30, 20),
+  ((SELECT id FROM public.products WHERE slug = 'nendoroid-gawr-gura-hololive'), 'AM-PROD-41-STD', 'Standard Edition', 'IN_STOCK', 1490000, NULL, 'PERCENT', 30, 6),
+  ((SELECT id FROM public.products WHERE slug = 'nendoroid-denji-chainsaw-man'), 'AM-PROD-42-STD', 'Standard Edition', 'IN_STOCK', 1420000, NULL, 'PERCENT', 30, 8),
+  ((SELECT id FROM public.products WHERE slug = 'nendoroid-furina-genshin-impact'), 'AM-PROD-43-STD', 'Standard Edition', 'PRE_ORDER', 1520000, NULL, 'PERCENT', 30, 16),
+  ((SELECT id FROM public.products WHERE slug = 'bugatti-chiron-pur-sport-autoart-1-18'), 'AM-PROD-46-STD', 'Standard Edition', 'IN_STOCK', 6850000, NULL, 'PERCENT', 30, 3),
   ((SELECT id FROM public.products WHERE slug = 'nissan-gt-r-r34-z-tune-autoart-1-18'), 'AM-PROD-48-STD', 'Standard Edition', 'PRE_ORDER', 6400000, NULL, 'PERCENT', 30, 6),
   ((SELECT id FROM public.products WHERE slug = 'ferrari-sf90-stradale-bburago-1-18'), 'AM-PROD-49-STD', 'Standard Edition', 'IN_STOCK', 3900000, NULL, 'PERCENT', 30, 8)
 ON CONFLICT (sku) DO NOTHING;
@@ -144,8 +173,19 @@ FROM (VALUES
   ('zoro-ashura-nine-sword-resin-1-6', '/images/products/zoro-ashura-resin.jpg'),
   ('itachi-uchiha-susanoo-resin-1-6', '/images/products/itachi-susanoo-resin.jpg'),
   ('sukuna-malevolent-shrine-resin-1-6', '/images/products/sukuna-shrine-resin.jpg'),
+  ('sephiroth-one-winged-angel-resin-1-4', '/images/products/sephiroth-resin.jpg'),
+  ('batman-dark-knight-armory-hot-toys', '/images/products/batman-battinson.jpg'),
+  ('ichigo-kurosaki-mugetsu-resin-1-6', '/images/products/ichigo-mugetsu-resin.jpg'),
+  ('son-goku-ultra-instinct-resin-1-4', '/images/products/goku-ui-resin.jpg'),
   ('nendoroid-fern-sousou-no-frieren', '/images/products/nendoroid-fern.jpg'),
   ('nendoroid-anya-forger-spy-x-family', '/images/products/nendoroid-anya.jpg'),
+  ('nendoroid-gojo-satoru-high-school-ver', '/images/products/nendoroid-gojo-hs.jpg'),
+  ('nendoroid-bocchi-hitori-gotoh', '/images/products/nendoroid-bocchi.jpg'),
+  ('nendoroid-maomao-apothecary-diaries', '/images/products/nendoroid-maomao.jpg'),
+  ('nendoroid-gawr-gura-hololive', '/images/products/nendoroid-gura.jpg'),
+  ('nendoroid-denji-chainsaw-man', '/images/products/nendoroid-denji.jpg'),
+  ('nendoroid-furina-genshin-impact', '/images/products/nendoroid-furina.jpg'),
+  ('bugatti-chiron-pur-sport-autoart-1-18', '/images/products/bugatti-chiron.jpg'),
   ('nissan-gt-r-r34-z-tune-autoart-1-18', '/images/products/nissan-gtr-r34.jpg'),
   ('ferrari-sf90-stradale-bburago-1-18', '/images/products/ferrari-sf90.jpg')
 ) AS v(slug, img)
