@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Sparkles, ArrowRight, Loader2 } from "lucide-react";
+import { ArrowRight, Loader2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
 export default function LoginPage() {
@@ -67,8 +67,13 @@ export default function LoginPage() {
     <div className="flex min-h-screen items-center justify-center bg-[#090B10] px-4">
       <div className="w-full max-w-md rounded-3xl border border-white/10 bg-[#121620] p-8 shadow-2xl">
         <Link href="/" className="mb-6 flex items-center justify-center gap-2.5">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-400 to-blue-600 text-slate-950">
-            <Sparkles className="h-5 w-5" />
+          <div className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-xl border border-cyan-400/35 bg-[#090B10] p-1">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/images/logo-animode.png"
+              alt="AniMode Logo"
+              className="h-full w-full object-contain"
+            />
           </div>
           <span className="font-display text-2xl font-bold text-white">
             Ani<span className="text-cyan-400">Mode</span>

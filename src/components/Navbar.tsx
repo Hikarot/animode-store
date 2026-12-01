@@ -8,7 +8,6 @@ import {
   Heart,
   Ticket,
   User,
-  Sparkles,
   LayoutDashboard,
 } from "lucide-react";
 
@@ -38,8 +37,13 @@ export function Navbar({
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
         {/* Brand Logo */}
         <Link href="/" className="group flex shrink-0 items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-400 to-blue-600 text-slate-950 shadow-[0_0_20px_rgba(6,182,212,0.45)] transition-transform group-hover:scale-105">
-            <Sparkles className="h-5 w-5" />
+          <div className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-xl border border-cyan-400/35 bg-[#121620] p-1 shadow-[0_0_20px_rgba(6,182,212,0.35)] transition-transform group-hover:scale-105">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/images/logo-animode.png"
+              alt="AniMode Logo"
+              className="h-full w-full object-contain"
+            />
           </div>
           <div>
             <span className="font-display text-xl font-bold tracking-tight text-white">

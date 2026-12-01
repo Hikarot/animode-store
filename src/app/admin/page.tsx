@@ -12,7 +12,6 @@ import {
   Ticket,
   MessageSquare,
   ArrowLeft,
-  Sparkles,
   Plus,
   Lock,
   Unlock,
@@ -235,8 +234,13 @@ export default function AdminDashboardPage() {
       {/* Admin Sidebar */}
       <aside className="hidden w-64 shrink-0 flex-col border-r border-white/[0.08] bg-[#0D1017] p-4 md:flex">
         <div className="mb-6 flex items-center gap-2.5 px-2">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-cyan-400 text-slate-950">
-            <Sparkles className="h-4 w-4" />
+          <div className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-lg border border-cyan-400/35 bg-[#121620] p-1">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/images/logo-animode.png"
+              alt="AniMode Admin"
+              className="h-full w-full object-contain"
+            />
           </div>
           <div>
             <span className="font-display text-base font-bold text-white">

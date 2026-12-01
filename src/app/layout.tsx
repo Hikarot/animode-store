@@ -6,6 +6,10 @@ export const metadata: Metadata = {
   title: "AniMode — Thế Giới Mô Hình Sưu Tầm Cao Cấp",
   description:
     "Chuyên Anime Figure, Gunpla, Resin GK và Die-cast chính hãng. Hỗ trợ giao ngay hàng có sẵn và Pre-order đặt cọc 30%.",
+  icons: {
+    icon: "/images/logo-animode.png",
+    apple: "/images/logo-animode.png",
+  },
 };
 
 export default function RootLayout({

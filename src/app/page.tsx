@@ -4,7 +4,6 @@ import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
-  Sparkles,
   ShieldCheck,
   Clock,
   Truck,
@@ -374,7 +373,12 @@ export default function HomePage() {
       <footer className="border-t border-white/[0.06] bg-[#090B10] py-10">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 text-xs text-slate-400 sm:flex-row sm:px-6">
           <div className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-cyan-400" />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/images/logo-animode.png"
+              alt="AniMode"
+              className="h-5 w-5 object-contain"
+            />
             <span className="font-display font-bold text-white">AniMode</span>
             <span>— Thế giới mô hình sưu tầm chính hãng</span>
           </div>
