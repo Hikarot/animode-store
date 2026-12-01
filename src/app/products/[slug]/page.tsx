@@ -58,11 +58,18 @@ export default function ProductDetailPage({
     userEmail,
   } = useStore();
 
-  const product = products.find((p) => p.slug === slug) ?? products[0];
+  const foundProduct = products.find((p) => p.slug === slug);
+  const product = foundProduct ?? products[0];
 
   const [selectedVariantIdx, setSelectedVariantIdx] = useState(0);
   const [selectedGalleryIdx, setSelectedGalleryIdx] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
+
+  useEffect(() => {
+    setSelectedVariantIdx(0);
+    setSelectedGalleryIdx(0);
+    setLightboxOpen(false);
+  }, [slug]);
 
   const [reviews, setReviews] = useState<DBReview[]>([]);
   const [commentText, setCommentText] = useState("");
@@ -83,33 +90,40 @@ export default function ProductDetailPage({
       });
   }, [product.id]);
 
+  const [reviewError, setReviewError] = useState<string | null>(null);
+
   const handleSubmitReview = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!userId || !commentText.trim() || !UUID_REGEX.test(product.id)) return;
     setSubmittingReview(true);
+    setReviewError(null);
     try {
-      const supabase = createClient();
-      const { data, error } = await supabase
-        .from("reviews")
-        .insert({
-          product_id: product.id,
-          user_id: userId,
+      const res = await fetch("/api/reviews", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          productId: product.id,
           rating: ratingVal,
           comment: commentText.trim(),
-          status: "PUBLISHED",
-        })
-        .select("id, rating, comment, admin_reply, created_at")
-        .single();
-      if (!error && data) {
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setReviewError(json.error ?? "Không thể gửi đánh giá.");
+        return;
+      }
+      if (json.review) {
         setReviews((prev) => [
           {
-            ...(data as DBReview),
+            ...(json.review as DBReview),
             profiles: { full_name: userEmail.split("@")[0] },
           },
           ...prev,
         ]);
         setCommentText("");
       }
+    } catch {
+      setReviewError("Lỗi kết nối khi gửi đánh giá.");
     } finally {
       setSubmittingReview(false);
     }
@@ -125,11 +139,44 @@ export default function ProductDetailPage({
     addToCart(product, variant);
   };
 
+  if (!foundProduct) {
+    return (
+      <div className="min-h-screen bg-[#090B10]">
+        <Navbar
+          cartCount={cart.reduce((s, i) => s + i.quantity, 0)}
+          wishlistCount={wishlist.length}
+          onOpenCart={() => setCartOpen(true)}
+        />
+        <main className="mx-auto max-w-3xl px-4 py-20 text-center">
+          <h1 className="font-display text-2xl font-bold text-white">
+            Không tìm thấy mô hình
+          </h1>
+          <p className="mt-2 text-sm text-slate-400">
+            Sản phẩm bạn tìm kiếm không tồn tại hoặc đã ngừng kinh doanh.
+          </p>
+          <Link
+            href="/products"
+            className="mt-6 inline-flex rounded-xl bg-cyan-400 px-5 py-2.5 text-xs font-bold text-slate-950"
+          >
+            Xem danh mục mô hình
+          </Link>
+        </main>
+        <CartDrawer
+          isOpen={cartOpen}
+          onClose={() => setCartOpen(false)}
+          items={cart}
+          onUpdateQty={updateCartQty}
+          onRemove={removeFromCart}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-[#090B10]">
       <Navbar
         cartCount={cart.reduce((s, i) => s + i.quantity, 0)}
-        wishlistCount={wishlisted ? 1 : 0}
+        wishlistCount={wishlist.length}
         onOpenCart={() => setCartOpen(true)}
       />
 
@@ -174,7 +221,7 @@ export default function ProductDetailPage({
             <div className="grid grid-cols-4 gap-3">
               {product.galleryLabels.map((label, idx) => (
                 <button
-                  key={label}
+                  key={`${label}-${idx}`}
                   type="button"
                   onClick={() => setSelectedGalleryIdx(idx)}
                   className={`overflow-hidden rounded-xl border p-1.5 text-center transition ${
@@ -335,6 +382,7 @@ export default function ProductDetailPage({
 
               <button
                 type="button"
+                aria-label={wishlisted ? "Bỏ khỏi yêu thích" : "Thêm vào yêu thích"}
                 onClick={() => toggleWishlist(product.id)}
                 className={`flex w-14 items-center justify-center rounded-xl border transition ${
                   wishlisted
@@ -376,7 +424,7 @@ export default function ProductDetailPage({
               <div className="flex items-center justify-between">
                 <h3 className="flex items-center gap-2 font-display text-sm font-bold text-white">
                   <MessageSquare className="h-4 w-4 text-cyan-400" />
-                  Đánh giá & Hỏi đáp ({reviews.length || product.reviewCount})
+                  Đánh giá & Hỏi đáp ({reviews.length})
                 </h3>
               </div>
 
@@ -426,19 +474,15 @@ export default function ProductDetailPage({
               )}
 
               <div className="space-y-3">
+                {reviewError && (
+                  <p className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
+                    {reviewError}
+                  </p>
+                )}
                 {reviews.length === 0 ? (
-                  <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3.5 text-xs space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="font-semibold text-white">Minh Khôi • Collector</span>
-                      <span className="text-amber-400">★★★★★</span>
-                    </div>
-                    <p className="text-slate-300">
-                      Shop đóng gói double-box cực kỹ, hộp không móp góc nào. Đặt cọc 30% xong theo dõi tiến độ rất yên tâm.
-                    </p>
-                    <div className="rounded-lg border-l-2 border-cyan-400 bg-cyan-500/10 p-2.5 text-slate-200">
-                      <strong className="text-cyan-400">AniMode Shop:</strong> Cảm ơn bạn đã tin tưởng và ủng hộ AniMode ạ!
-                    </div>
-                  </div>
+                  <p className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-4 text-xs text-slate-400">
+                    Chưa có đánh giá nào cho sản phẩm này — hãy là người đầu tiên chia sẻ cảm nhận!
+                  </p>
                 ) : (
                   reviews.map((rev) => {
                     const author =
@@ -483,6 +527,7 @@ export default function ProductDetailPage({
         >
           <button
             type="button"
+            aria-label="Đóng phóng to ảnh"
             onClick={() => setLightboxOpen(false)}
             className="absolute right-5 top-5 rounded-full bg-white/10 p-2.5 text-white hover:bg-white/20"
           >

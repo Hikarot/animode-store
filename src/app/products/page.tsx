@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { SlidersHorizontal, RotateCcw } from "lucide-react";
 import {
   CATEGORIES,
@@ -13,6 +14,7 @@ import { ProductCard } from "@/components/ProductCard";
 import { CartDrawer } from "@/components/CartDrawer";
 
 export default function ProductsCatalogPage() {
+  const router = useRouter();
   const {
     products,
     cart,
@@ -26,6 +28,10 @@ export default function ProductsCatalogPage() {
   } = useStore();
 
   const [searchQuery, setSearchQuery] = useState("");
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get("q");
+    if (q) setSearchQuery(q);
+  }, []);
   const [statusFilter, setStatusFilter] = useState<ProductStatus | "ALL">("ALL");
   const [categoryFilter, setCategoryFilter] = useState<string>("ALL");
   const [brandFilter, setBrandFilter] = useState<string>("ALL");
@@ -38,17 +44,30 @@ export default function ProductsCatalogPage() {
 
   const filtered = useMemo(() => {
     const list = products.filter((p) => {
-      const st = p.variants[0].status;
-      if (statusFilter !== "ALL" && st !== statusFilter) return false;
+      if (
+        statusFilter !== "ALL" &&
+        !p.variants.some((v) => v.status === statusFilter)
+      ) {
+        return false;
+      }
       if (categoryFilter !== "ALL" && p.category !== categoryFilter) return false;
       if (brandFilter !== "ALL" && !p.brand.includes(brandFilter)) return false;
-      if (scaleFilter !== "ALL" && !p.scale.includes(scaleFilter)) return false;
+      if (scaleFilter !== "ALL") {
+        const scaleMatches =
+          p.scale === scaleFilter ||
+          p.scale
+            .split(/[\s,/]+/)
+            .some((tok) => tok === scaleFilter) ||
+          p.scale.split(/\s+/).includes(scaleFilter);
+        if (!scaleMatches && p.scale !== scaleFilter) return false;
+      }
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
         if (
           !p.name.toLowerCase().includes(q) &&
           !p.series.toLowerCase().includes(q) &&
-          !p.brand.toLowerCase().includes(q)
+          !p.brand.toLowerCase().includes(q) &&
+          !p.category.toLowerCase().includes(q)
         ) {
           return false;
         }
@@ -71,6 +90,7 @@ export default function ProductsCatalogPage() {
     setBrandFilter("ALL");
     setScaleFilter("ALL");
     setSearchQuery("");
+    router.replace("/products");
   };
 
   return (

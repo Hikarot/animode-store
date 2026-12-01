@@ -70,7 +70,7 @@ export default function HomePage() {
   const totalCartCount = cart.reduce((sum, i) => sum + i.quantity, 0);
 
   return (
-    <div className="min-h-screen bg-[#090B10]">
+    <div className="min-h-screen overflow-x-hidden bg-[#090B10]">
       <Navbar
         cartCount={totalCartCount}
         wishlistCount={wishlist.length}
@@ -84,44 +84,44 @@ export default function HomePage() {
         <div className="pointer-events-none absolute -left-32 top-0 h-96 w-96 rounded-full bg-cyan-500/15 blur-[120px]" />
         <div className="pointer-events-none absolute right-0 top-20 h-96 w-96 rounded-full bg-blue-600/15 blur-[130px]" />
 
-        <div className="mx-auto grid max-w-7xl items-center gap-10 px-4 py-12 sm:px-6 lg:grid-cols-12 lg:py-16">
-          <div className="space-y-6 lg:col-span-7">
-            <div className="inline-flex items-center gap-2 rounded-full border border-cyan-500/30 bg-cyan-500/10 px-3.5 py-1.5 text-xs font-semibold text-cyan-300">
-              <Flame className="h-3.5 w-3.5 text-amber-400" />
-              <span>PRE-ORDER NỔI BẬT • CỌC ĐỒNG NHẤT 30%</span>
+        <div className="mx-auto grid max-w-7xl items-center gap-10 px-4 py-10 sm:px-6 lg:grid-cols-12 lg:py-16">
+          <div className="min-w-0 space-y-6 lg:col-span-7">
+            <div className="inline-flex max-w-full items-center gap-2 rounded-full border border-cyan-500/30 bg-cyan-500/10 px-3.5 py-1.5 text-[11px] font-semibold text-cyan-300 sm:text-xs">
+              <Flame className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+              <span className="truncate">PRE-ORDER NỔI BẬT • CỌC ĐỒNG NHẤT 30%</span>
             </div>
 
-            <h1 className="font-display text-4xl font-bold leading-[1.12] tracking-tight text-white sm:text-5xl lg:text-6xl">
+            <h1 className="font-display text-3xl font-bold leading-[1.15] tracking-tight text-white sm:text-5xl lg:text-6xl">
               Tủ Kính Sưu Tầm{" "}
               <span className="bg-gradient-to-r from-cyan-400 via-sky-300 to-blue-400 bg-clip-text text-transparent">
                 Mô Hình Chính Hãng
               </span>
             </h1>
 
-            <p className="max-w-xl text-base leading-relaxed text-slate-300 sm:text-lg">
+            <p className="max-w-xl text-sm leading-relaxed text-slate-300 sm:text-lg">
               Từ Anime Scale Figure, Gunpla MGEX/PG đến Resin Limited & Die-cast.
               Giao ngay hàng có sẵn hoặc giữ slot Pre-order cực dễ chỉ với{" "}
               <strong className="text-white">30% tiền cọc</strong>.
             </p>
 
-            <div className="flex flex-wrap items-center gap-3.5 pt-1">
+            <div className="flex flex-wrap items-center gap-3 pt-1">
               <a
                 href="#showcase"
-                className="inline-flex items-center gap-2 rounded-xl bg-cyan-400 px-6 py-3.5 text-sm font-bold text-slate-950 shadow-[0_0_28px_rgba(6,182,212,0.45)] transition hover:bg-cyan-300"
+                className="inline-flex items-center gap-2 rounded-xl bg-cyan-400 px-5 py-3 text-xs font-bold text-slate-950 shadow-[0_0_28px_rgba(6,182,212,0.45)] transition hover:bg-cyan-300 sm:px-6 sm:py-3.5 sm:text-sm"
               >
                 <span>Khám phá Bộ Sưu Tập</span>
                 <ArrowRight className="h-4 w-4" />
               </a>
               <Link
                 href={`/products/${heroProduct.slug}`}
-                className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] px-5 py-3.5 text-sm font-semibold text-white transition hover:border-cyan-400/50 hover:bg-white/[0.08]"
+                className="inline-flex max-w-full items-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] px-4 py-3 text-xs font-semibold text-white transition hover:border-cyan-400/50 hover:bg-white/[0.08] sm:px-5 sm:py-3.5 sm:text-sm"
               >
-                <span>Xem mẫu Gojo 1/7</span>
+                <span className="truncate">Xem mẫu {heroProduct.scale}</span>
               </Link>
             </div>
 
             {/* Trust Strip */}
-            <div className="grid grid-cols-3 gap-4 border-t border-white/10 pt-6">
+            <div className="grid grid-cols-1 gap-4 border-t border-white/10 pt-6 sm:grid-cols-3">
               <div className="flex items-center gap-2.5">
                 <ShieldCheck className="h-5 w-5 shrink-0 text-cyan-400" />
                 <div>
@@ -269,7 +269,11 @@ export default function HomePage() {
               key={b}
               type="button"
               onClick={() => setSearchQuery(b === searchQuery ? "" : b)}
-              className="rounded-lg border border-white/[0.07] bg-white/[0.03] px-3 py-1.5 text-xs font-medium text-slate-300 transition hover:border-cyan-500/40 hover:text-cyan-300"
+              className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
+                searchQuery === b
+                  ? "border-cyan-400 bg-cyan-500/20 text-cyan-300"
+                  : "border-white/[0.07] bg-white/[0.03] text-slate-300 hover:border-cyan-500/40 hover:text-cyan-300"
+              }`}
             >
               {b}
             </button>
@@ -418,7 +422,19 @@ export default function HomePage() {
             <span className="font-display font-bold text-white">AniMode</span>
             <span>— Thế giới mô hình sưu tầm chính hãng</span>
           </div>
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-4">
+            <Link href="/products" className="hover:text-cyan-400">
+              Sản phẩm
+            </Link>
+            <Link href="/vouchers" className="hover:text-cyan-400">
+              Kho Voucher
+            </Link>
+            <Link href="/wishlist" className="hover:text-cyan-400">
+              Yêu thích
+            </Link>
+            <Link href="/account" className="hover:text-cyan-400">
+              Tài khoản
+            </Link>
             <span className="flex items-center gap-1 text-emerald-400">
               <CheckCircle2 className="h-3.5 w-3.5" />
               {catalogSource === "supabase"

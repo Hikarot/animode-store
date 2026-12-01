@@ -111,9 +111,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [cartOpen, setCartOpen] = useState(false);
   const [wishlist, setWishlist] = useState<string[]>([]);
   const [vouchers, setVouchers] = useState<VoucherItem[]>(MOCK_VOUCHERS);
-  const [savedVouchers, setSavedVouchers] = useState<string[]>(["ANIMODE100"]);
+  const [savedVouchers, setSavedVouchers] = useState<string[]>([]);
   const [appliedVoucherCode, setAppliedVoucherCode] = useState<string | null>(
-    "ANIMODE100"
+    null
   );
   const [userId, setUserId] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string>("");
@@ -163,9 +163,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
       setUserId(session?.user?.id ?? null);
       setUserEmail(session?.user?.email ?? "");
+      if (event === "SIGNED_OUT" || !session?.user) {
+        setUserRole("CUSTOMER");
+        setWishlist([]);
+        setSavedVouchers([]);
+        setAppliedVoucherCode(null);
+      }
     });
 
     // 2. Load real active vouchers from Supabase
@@ -221,10 +227,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
     supabase
       .from("profiles")
-      .select("role")
+      .select("role, is_locked")
       .eq("id", userId)
       .single()
-      .then(({ data }) => {
+      .then(async ({ data }) => {
+        if (data?.is_locked) {
+          await supabase.auth.signOut();
+          setUserId(null);
+          setUserEmail("");
+          setUserRole("CUSTOMER");
+          return;
+        }
         if (data?.role === "ADMIN") setUserRole("ADMIN");
         else setUserRole("CUSTOMER");
       });
@@ -260,11 +273,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, [userId, supabase]);
 
   const addToCart = (product: ProductItem, variant: ProductVariant) => {
+    if (variant.status === "SOLD_OUT" || variant.stock <= 0) return;
     setCart((prev) => {
       const existing = prev.find((i) => i.variant.id === variant.id);
       if (existing) {
+        const nextQty = Math.min(variant.stock, existing.quantity + 1);
         return prev.map((i) =>
-          i.variant.id === variant.id ? { ...i, quantity: i.quantity + 1 } : i
+          i.variant.id === variant.id ? { ...i, quantity: nextQty } : i
         );
       }
       return [...prev, { product, variant, quantity: 1 }];
@@ -275,11 +290,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const updateCartQty = (variantId: string, delta: number) => {
     setCart((prev) =>
       prev
-        .map((i) =>
-          i.variant.id === variantId
-            ? { ...i, quantity: i.quantity + delta }
-            : i
-        )
+        .map((i) => {
+          if (i.variant.id !== variantId) return i;
+          const maxQty = i.variant.stock > 0 ? i.variant.stock : 99;
+          return { ...i, quantity: Math.min(maxQty, i.quantity + delta) };
+        })
         .filter((i) => i.quantity > 0)
     );
   };
@@ -288,7 +303,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setCart((prev) => prev.filter((i) => i.variant.id !== variantId));
   };
 
-  const clearCart = () => setCart([]);
+  const clearCart = () => {
+    setCart([]);
+    setAppliedVoucherCode(null);
+  };
 
   const toggleWishlist = (productId: string) => {
     const exists = wishlist.includes(productId);
@@ -345,6 +363,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     await supabase.auth.signOut();
     setUserId(null);
     setUserEmail("");
+    setUserRole("CUSTOMER");
+    setCart([]);
+    setWishlist([]);
+    setSavedVouchers([]);
+    setAppliedVoucherCode(null);
+    try {
+      localStorage.removeItem("animode_cart");
+      localStorage.removeItem("animode_wishlist");
+    } catch {
+      // ignore
+    }
   };
 
   return (

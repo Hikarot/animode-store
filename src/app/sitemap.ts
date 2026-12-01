@@ -2,15 +2,13 @@ import type { MetadataRoute } from "next";
 import { ALL_MOCK_PRODUCTS } from "@/data/mockProducts";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://animode.vn";
+  const baseUrl =
+    process.env.NEXT_PUBLIC_SITE_URL ?? "https://animode-store.vercel.app";
 
   const staticRoutes = [
     "",
     "/products",
     "/vouchers",
-    "/wishlist",
-    "/cart",
-    "/auth/login",
   ].map((route) => ({
     url: `${baseUrl}${route}`,
     lastModified: new Date(),

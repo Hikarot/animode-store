@@ -59,15 +59,16 @@ export default function WishlistPage() {
             </Link>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
             {likedProducts.map((product) => (
-              <ProductCard
-                key={product.id}
-                product={product}
-                isWishlisted={true}
-                onToggleWishlist={toggleWishlist}
-                onQuickAdd={addToCart}
-              />
+              <div key={product.id} className="max-w-sm">
+                <ProductCard
+                  product={product}
+                  isWishlisted={true}
+                  onToggleWishlist={toggleWishlist}
+                  onQuickAdd={addToCart}
+                />
+              </div>
             ))}
           </div>
         )}

@@ -1,13 +1,23 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { User, LogOut, Clock, PackageCheck, Ticket, Heart, Loader2 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { User, LogOut, Clock, PackageCheck, Ticket, Heart, Loader2, QrCode, CheckCircle2, XCircle } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
 import { formatVND } from "@/data/mockProducts";
 import { Navbar } from "@/components/Navbar";
 import { CartDrawer } from "@/components/CartDrawer";
 import { createClient } from "@/lib/supabase/client";
+
+const ORDER_STATUS_LABELS: Record<string, string> = {
+  PENDING_PAYMENT: "Chờ thanh toán",
+  DEPOSIT_PAID: "Đã cọc 30%",
+  PROCESSING: "Đang xử lý / Giao hàng",
+  ARRIVED_NOTIFY: "Hàng đã về (Chờ 70%)",
+  COMPLETED: "Hoàn tất",
+  CANCELLED: "Đã hủy",
+};
 
 interface DBOrder {
   id: string;
@@ -16,6 +26,8 @@ interface DBOrder {
   total_amount: number;
   deposit_amount: number;
   remaining_amount: number;
+  payment_method?: string | null;
+  note?: string | null;
   status: string;
   created_at: string;
   order_items: {
@@ -27,6 +39,7 @@ interface DBOrder {
 }
 
 export default function AccountPage() {
+  const router = useRouter();
   const {
     cart,
     cartOpen,
@@ -43,23 +56,69 @@ export default function AccountPage() {
 
   const [orders, setOrders] = useState<DBOrder[]>([]);
   const [loadingOrders, setLoadingOrders] = useState(false);
+  const [payingOrderId, setPayingOrderId] = useState<string | null>(null);
+  const [notifyingId, setNotifyingId] = useState<string | null>(null);
+  const [notifiedIds, setNotifiedIds] = useState<string[]>([]);
 
-  useEffect(() => {
+  const [cancellingId, setCancellingId] = useState<string | null>(null);
+
+  const loadOrders = useCallback(async () => {
     if (!userId) return;
     setLoadingOrders(true);
     const supabase = createClient();
-    supabase
+    const { data } = await supabase
       .from("orders")
       .select(
-        "id, order_code, order_type, total_amount, deposit_amount, remaining_amount, status, created_at, order_items ( id, product_name_snapshot, variant_name_snapshot, quantity )"
+        "id, order_code, order_type, total_amount, deposit_amount, remaining_amount, payment_method, note, status, created_at, order_items ( id, product_name_snapshot, variant_name_snapshot, quantity )"
       )
       .eq("user_id", userId)
-      .order("created_at", { ascending: false })
-      .then(({ data }) => {
-        if (data) setOrders(data as DBOrder[]);
-        setLoadingOrders(false);
-      });
+      .order("created_at", { ascending: false });
+    if (data) setOrders(data as DBOrder[]);
+    setLoadingOrders(false);
   }, [userId]);
+
+  useEffect(() => {
+    loadOrders();
+  }, [loadOrders]);
+
+  const handleNotifyRemaining = async (orderId: string) => {
+    setNotifyingId(orderId);
+    try {
+      const res = await fetch("/api/orders", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "NOTIFY_REMAINING_PAYMENT", orderId }),
+      });
+      if (res.ok) {
+        setNotifiedIds((prev) => [...prev, orderId]);
+        await loadOrders();
+      }
+    } finally {
+      setNotifyingId(null);
+    }
+  };
+
+  const handleCancelOrder = async (orderId: string, orderCode: string) => {
+    if (!confirm(`Bạn có chắc muốn hủy đơn ${orderCode}?`)) return;
+    setCancellingId(orderId);
+    try {
+      const res = await fetch("/api/orders", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "CANCEL_OWN_ORDER", orderId }),
+      });
+      if (res.ok) {
+        await loadOrders();
+      }
+    } finally {
+      setCancellingId(null);
+    }
+  };
+
+  const handleLogout = async () => {
+    await logout();
+    router.push("/auth/login");
+  };
 
   const preOrders = orders.filter((o) => o.order_type === "PRE_ORDER");
   const inStockOrders = orders.filter((o) => o.order_type === "IN_STOCK");
@@ -120,7 +179,7 @@ export default function AccountPage() {
                 </Link>
                 <button
                   type="button"
-                  onClick={logout}
+                  onClick={handleLogout}
                   className="flex items-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2 text-xs font-semibold text-rose-300"
                 >
                   <LogOut className="h-3.5 w-3.5" />
@@ -207,6 +266,124 @@ export default function AccountPage() {
                             </div>
                           ))}
                         </div>
+
+                        {order.status === "PENDING_PAYMENT" && (
+                          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-cyan-500/30 bg-cyan-500/10 p-3">
+                            <p className="text-xs text-cyan-200">
+                              Chờ thanh toán cọc 30% ({formatVND(order.deposit_amount)}) qua VietQR.
+                            </p>
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setPayingOrderId(payingOrderId === order.id ? null : order.id)
+                                }
+                                className="inline-flex items-center gap-1 rounded-lg bg-cyan-400 px-3 py-1.5 text-xs font-bold text-slate-950"
+                              >
+                                <QrCode className="h-3.5 w-3.5" />
+                                {payingOrderId === order.id ? "Đóng QR" : "Quét VietQR cọc 30%"}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={cancellingId === order.id}
+                                onClick={() => handleCancelOrder(order.id, order.order_code)}
+                                className="inline-flex items-center gap-1 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs font-semibold text-rose-300 disabled:opacity-50"
+                              >
+                                <XCircle className="h-3.5 w-3.5" />
+                                Hủy đơn
+                              </button>
+                            </div>
+                            {payingOrderId === order.id && (
+                              <div className="mt-2 flex w-full flex-col items-center gap-3 rounded-xl border border-white/10 bg-[#121620] p-4 sm:flex-row">
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img
+                                  src={`https://img.vietqr.io/image/MB-0909123456-compact2.png?amount=${order.deposit_amount}&addInfo=${encodeURIComponent(
+                                    order.order_code
+                                  )}`}
+                                  alt="VietQR cọc 30%"
+                                  className="h-32 w-32 rounded-lg bg-white p-1"
+                                />
+                                <div className="text-xs text-slate-300 space-y-1">
+                                  <p>Nội dung CK: <strong className="text-cyan-400">{order.order_code}</strong></p>
+                                  <p>Số tiền cọc: <strong className="text-white">{formatVND(order.deposit_amount)}</strong></p>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        )}
+
+                        {order.status === "ARRIVED_NOTIFY" && order.remaining_amount > 0 && (
+                          <div className="rounded-xl border border-amber-400/30 bg-amber-500/10 p-3 space-y-3">
+                            <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+                              <p className="text-xs text-amber-200">
+                                Mô hình đã về kho! Vui lòng thanh toán phần còn lại{" "}
+                                <strong className="text-white">
+                                  {formatVND(order.remaining_amount)}
+                                </strong>{" "}
+                                để shop tiến hành giao hàng.
+                              </p>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setPayingOrderId(
+                                    payingOrderId === order.id ? null : order.id
+                                  )
+                                }
+                                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-amber-400 px-3 py-1.5 text-xs font-bold text-slate-950 hover:bg-amber-300"
+                              >
+                                <QrCode className="h-3.5 w-3.5" />
+                                {payingOrderId === order.id
+                                  ? "Đóng QR"
+                                  : "Thanh toán 70% còn lại"}
+                              </button>
+                            </div>
+
+                            {payingOrderId === order.id && (
+                              <div className="flex flex-col items-center gap-3 rounded-xl border border-white/10 bg-[#121620] p-4 sm:flex-row">
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img
+                                  src={`https://img.vietqr.io/image/MB-0909123456-compact2.png?amount=${order.remaining_amount}&addInfo=${encodeURIComponent(
+                                    `ANIMODE ${order.order_code} 70`
+                                  )}`}
+                                  alt="VietQR thanh toán 70% còn lại"
+                                  className="h-36 w-36 rounded-lg bg-white p-1.5"
+                                />
+                                <div className="space-y-2 text-xs text-slate-300">
+                                  <p>
+                                    Nội dung CK:{" "}
+                                    <strong className="text-cyan-400">
+                                      ANIMODE {order.order_code} 70
+                                    </strong>
+                                  </p>
+                                  <p>
+                                    Số tiền:{" "}
+                                    <strong className="text-white">
+                                      {formatVND(order.remaining_amount)}
+                                    </strong>
+                                  </p>
+                                  {notifiedIds.includes(order.id) ||
+                                  order.note?.includes("Khách báo đã chuyển khoản 70%") ? (
+                                    <p className="inline-flex items-center gap-1.5 text-emerald-400 font-semibold">
+                                      <CheckCircle2 className="h-4 w-4" />
+                                      Đã gửi thông báo chuyển khoản. Admin sẽ xác nhận sớm!
+                                    </p>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      disabled={notifyingId === order.id}
+                                      onClick={() => handleNotifyRemaining(order.id)}
+                                      className="rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-bold text-slate-950 hover:bg-emerald-400 disabled:opacity-50"
+                                    >
+                                      {notifyingId === order.id
+                                        ? "Đang gửi..."
+                                        : "Tôi đã chuyển khoản 70%"}
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        )}
                       </div>
                     ))
                   )}
@@ -241,13 +418,23 @@ export default function AccountPage() {
                               .join(", ")}
                           </p>
                         </div>
-                        <div className="flex items-center gap-4">
+                        <div className="flex flex-wrap items-center gap-3">
                           <span className="font-display text-sm font-bold text-white tabular-nums">
                             {formatVND(order.total_amount)}
                           </span>
                           <span className="rounded-lg bg-emerald-500/20 px-2.5 py-1 text-xs font-bold text-emerald-300">
-                            {order.status}
+                            {ORDER_STATUS_LABELS[order.status] ?? order.status}
                           </span>
+                          {order.status === "PENDING_PAYMENT" && (
+                            <button
+                              type="button"
+                              disabled={cancellingId === order.id}
+                              onClick={() => handleCancelOrder(order.id, order.order_code)}
+                              className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1 text-xs font-semibold text-rose-300 disabled:opacity-50"
+                            >
+                              Hủy đơn
+                            </button>
+                          )}
                         </div>
                       </div>
                     ))

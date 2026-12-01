@@ -17,6 +17,11 @@ import {
   Unlock,
   ShieldAlert,
   Loader2,
+  Pencil,
+  Trash2,
+  Search,
+  Check,
+  X,
 } from "lucide-react";
 import { formatVND, calcDeposit30 } from "@/data/mockProducts";
 import { createClient } from "@/lib/supabase/client";
@@ -31,12 +36,24 @@ type AdminTab =
   | "VOUCHERS"
   | "REVIEWS";
 
+const ORDER_STATUS_LABELS: Record<string, string> = {
+  PENDING_PAYMENT: "Chờ thanh toán",
+  DEPOSIT_PAID: "Đã cọc 30%",
+  PROCESSING: "Đang xử lý",
+  ARRIVED_NOTIFY: "Hàng về (Chờ 70%)",
+  COMPLETED: "Hoàn tất",
+  CANCELLED: "Đã hủy",
+};
+
 interface AdminData {
+  currentUserId?: string;
   products: {
     id: string;
     name: string;
     slug: string;
     scale: string;
+    category_id?: string | null;
+    brand_id?: string | null;
     categories: { name: string } | { name: string }[] | null;
     product_variants: { id: string; status: string; price: number; stock_quantity: number }[];
   }[];
@@ -46,10 +63,19 @@ interface AdminData {
     order_type: string;
     customer_name: string;
     customer_phone: string;
+    shipping_address?: { address?: string } | null;
     total_amount: number;
     deposit_amount: number;
+    paid_amount?: number;
     remaining_amount: number;
     status: string;
+    note?: string | null;
+    order_items?: {
+      id: string;
+      product_name_snapshot: string;
+      variant_name_snapshot: string;
+      quantity: number;
+    }[];
   }[];
   profiles: {
     id: string;
@@ -62,10 +88,21 @@ interface AdminData {
     id: string;
     code: string;
     title: string;
+    discount_type?: string;
+    discount_value?: number;
+    min_order_amount?: number;
     applicable_type: string;
     expires_at: string;
+    is_active?: boolean;
   }[];
-  banners: { id: string; title: string; position: string; is_active: boolean }[];
+  banners: {
+    id: string;
+    title: string;
+    subtitle?: string | null;
+    link_url?: string | null;
+    position: string;
+    is_active: boolean;
+  }[];
   reviews: {
     id: string;
     rating: number | null;
@@ -85,15 +122,56 @@ export default function AdminDashboardPage() {
   const [authError, setAuthError] = useState<{
     status: number;
     message: string;
-    userId?: string;
-    email?: string;
   } | null>(null);
   const [data, setData] = useState<AdminData | null>(null);
+  const [actionFeedback, setActionFeedback] = useState<{
+    type: "error" | "success";
+    text: string;
+  } | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Products filter/pagination/edit
+  const [prodQuery, setProdQuery] = useState("");
+  const [prodPage, setProdPage] = useState(1);
+  const [editingProduct, setEditingProduct] = useState<{
+    productId: string;
+    variantId: string;
+    name: string;
+    scale: string;
+    categoryId: string;
+    brandId: string;
+    status: string;
+    price: string;
+    stock: string;
+  } | null>(null);
+
+  // Taxonomy state
+  const [newCategoryName, setNewCategoryName] = useState("");
+  const [newBrandName, setNewBrandName] = useState("");
+  const [editingCat, setEditingCat] = useState<{ id: string; name: string } | null>(null);
+  const [editingBrand, setEditingBrand] = useState<{ id: string; name: string } | null>(null);
+
+  // Banner / Voucher editing state
+  const [editingBanner, setEditingBanner] = useState<{
+    id: string;
+    title: string;
+    subtitle: string;
+    imageUrl: string;
+    linkUrl: string;
+    position: string;
+  } | null>(null);
+  const [editingVoucher, setEditingVoucher] = useState<{
+    id: string;
+    title: string;
+    discountValue: string;
+  } | null>(null);
 
   // Quick Add Product form
   const [showAddProduct, setShowAddProduct] = useState(false);
   const [newProdName, setNewProdName] = useState("");
   const [newProdScale, setNewProdScale] = useState("1/7");
+  const [newProdCategoryId, setNewProdCategoryId] = useState("");
+  const [newProdBrandId, setNewProdBrandId] = useState("");
   const [newProdStatus, setNewProdStatus] = useState<"IN_STOCK" | "PRE_ORDER">("PRE_ORDER");
   const [newProdPrice, setNewProdPrice] = useState("4500000");
   const [newProdStock, setNewProdStock] = useState("10");
@@ -102,13 +180,18 @@ export default function AdminDashboardPage() {
   const [showAddVoucher, setShowAddVoucher] = useState(false);
   const [newVoucherCode, setNewVoucherCode] = useState("");
   const [newVoucherTitle, setNewVoucherTitle] = useState("");
+  const [newVoucherType, setNewVoucherType] = useState<"FIXED" | "PERCENT">("FIXED");
   const [newVoucherValue, setNewVoucherValue] = useState("100000");
+  const [newVoucherMinOrder, setNewVoucherMinOrder] = useState("1000000");
+  const [newVoucherScope, setNewVoucherScope] = useState<"ALL" | "IN_STOCK" | "PRE_ORDER">("ALL");
 
   // Quick Add Banner & Review Reply states
   const [showAddBanner, setShowAddBanner] = useState(false);
   const [newBannerTitle, setNewBannerTitle] = useState("");
   const [newBannerSub, setNewBannerSub] = useState("");
+  const [newBannerImageUrl, setNewBannerImageUrl] = useState("/images/products/gojo-shibuya.jpg");
   const [newBannerLink, setNewBannerLink] = useState("/products");
+  const [newBannerPosition, setNewBannerPosition] = useState<"PROMO_STRIP" | "HERO">("PROMO_STRIP");
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
 
   const loadAdminData = useCallback(async () => {
@@ -120,8 +203,6 @@ export default function AdminDashboardPage() {
         setAuthError({
           status: res.status,
           message: json.error ?? "Không có quyền truy cập",
-          userId: json.userId,
-          email: json.email,
         });
         setData(null);
       } else {
@@ -140,12 +221,35 @@ export default function AdminDashboardPage() {
   }, [loadAdminData]);
 
   const sendPatch = async (payload: Record<string, unknown>) => {
-    await fetch("/api/admin", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    await loadAdminData();
+    if (isSubmitting) return false;
+    setActionFeedback(null);
+    setIsSubmitting(true);
+    try {
+      const res = await fetch("/api/admin", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setActionFeedback({
+          type: "error",
+          text: json.error ?? "Thao tác thất bại.",
+        });
+        return false;
+      }
+      setActionFeedback({
+        type: "success",
+        text: json.note ?? "Đã cập nhật thành công.",
+      });
+      await loadAdminData();
+      return true;
+    } catch {
+      setActionFeedback({ type: "error", text: "Lỗi kết nối máy chủ." });
+      return false;
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleCreateProduct = async (e: React.FormEvent) => {
@@ -160,35 +264,39 @@ export default function AdminDashboardPage() {
       "-" +
       Date.now().toString().slice(-4);
 
-    await sendPatch({
+    const ok = await sendPatch({
       action: "CREATE_PRODUCT",
       name: newProdName,
       slug,
       scale: newProdScale,
-      categoryId: data?.categories[0]?.id,
-      brandId: data?.brands[0]?.id,
+      categoryId: newProdCategoryId || data?.categories[0]?.id,
+      brandId: newProdBrandId || data?.brands[0]?.id,
       status: newProdStatus,
       price: Number(newProdPrice),
       stock: Number(newProdStock),
     });
-    setNewProdName("");
-    setShowAddProduct(false);
+    if (ok) {
+      setNewProdName("");
+      setShowAddProduct(false);
+    }
   };
 
   const handleCreateVoucher = async (e: React.FormEvent) => {
     e.preventDefault();
-    await sendPatch({
+    const ok = await sendPatch({
       action: "CREATE_VOUCHER",
       code: newVoucherCode,
       title: newVoucherTitle,
-      discountType: "FIXED",
+      discountType: newVoucherType,
       discountValue: Number(newVoucherValue),
-      minOrder: 1000000,
-      applicableType: "ALL",
+      minOrder: Number(newVoucherMinOrder) || 0,
+      applicableType: newVoucherScope,
     });
-    setNewVoucherCode("");
-    setNewVoucherTitle("");
-    setShowAddVoucher(false);
+    if (ok) {
+      setNewVoucherCode("");
+      setNewVoucherTitle("");
+      setShowAddVoucher(false);
+    }
   };
 
   const [uploadingId, setUploadingId] = useState<string | null>(null);
@@ -233,8 +341,8 @@ export default function AdminDashboardPage() {
     data?.orders.reduce((s, o) => s + o.total_amount, 0) ?? 0;
   const totalDepositHeld =
     data?.orders
-      .filter((o) => o.order_type === "PRE_ORDER")
-      .reduce((s, o) => s + o.deposit_amount, 0) ?? 0;
+      .filter((o) => o.order_type === "PRE_ORDER" && o.status !== "CANCELLED")
+      .reduce((s, o) => s + (o.paid_amount ?? 0), 0) ?? 0;
 
   return (
     <div className="flex min-h-screen bg-[#090B10] text-slate-100">
@@ -285,7 +393,50 @@ export default function AdminDashboardPage() {
       </aside>
 
       {/* Main Content */}
-      <div className="flex-1 overflow-y-auto p-6 lg:p-8">
+      <div className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
+        {/* Mobile Admin Tab Bar */}
+        <div className="mb-5 flex items-center gap-2 overflow-x-auto pb-2 md:hidden">
+          <Link
+            href="/"
+            className="shrink-0 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-semibold text-slate-300"
+          >
+            ← Store
+          </Link>
+          {menuItems.map((m) => (
+            <button
+              key={m.key}
+              type="button"
+              onClick={() => setActiveTab(m.key)}
+              className={`flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold ${
+                activeTab === m.key
+                  ? "border border-cyan-500/30 bg-cyan-500/15 text-cyan-300"
+                  : "border border-white/10 bg-[#0D1017] text-slate-400"
+              }`}
+            >
+              {m.icon}
+              <span>{m.label}</span>
+            </button>
+          ))}
+        </div>
+
+        {actionFeedback && (
+          <div
+            className={`mb-4 flex items-center justify-between rounded-xl border px-4 py-2.5 text-xs ${
+              actionFeedback.type === "error"
+                ? "border-rose-500/30 bg-rose-500/10 text-rose-300"
+                : "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+            }`}
+          >
+            <span>{actionFeedback.text}</span>
+            <button
+              type="button"
+              onClick={() => setActionFeedback(null)}
+              className="text-slate-400 hover:text-white"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
         {loading ? (
           <div className="flex h-64 items-center justify-center">
             <Loader2 className="h-8 w-8 animate-spin text-cyan-400" />
@@ -308,15 +459,12 @@ export default function AdminDashboardPage() {
                 Đăng nhập tài khoản trước →
               </Link>
             ) : (
-              <div className="space-y-2 rounded-xl border border-white/10 bg-[#090B10] p-4 text-xs">
-                <p className="text-slate-300">
-                  Để cấp quyền Admin cho tài khoản{" "}
-                  <strong className="text-cyan-400">{authError.email}</strong>, chạy dòng SQL này trong Supabase SQL Editor rồi tải lại trang:
-                </p>
-                <pre className="overflow-x-auto rounded-lg bg-black/60 p-3 text-[11px] text-emerald-300">
-                  {`UPDATE public.profiles SET role = 'ADMIN' WHERE id = '${authError.userId}';`}
-                </pre>
-              </div>
+              <Link
+                href="/"
+                className="inline-flex rounded-xl border border-white/15 bg-white/5 px-5 py-2.5 text-xs font-bold text-white hover:bg-white/10"
+              >
+                ← Quay lại Trang chủ
+              </Link>
             )}
           </div>
         ) : data ? (
@@ -335,7 +483,7 @@ export default function AdminDashboardPage() {
                       color: "text-cyan-400",
                     },
                     {
-                      label: "Tiền cọc 30% Pre-order",
+                      label: "Cọc 30% đã thu",
                       value: formatVND(totalDepositHeld),
                       sub: `${data.orders.filter((o) => o.order_type === "PRE_ORDER").length} đơn Pre-order`,
                       color: "text-amber-400",
@@ -403,6 +551,31 @@ export default function AdminDashboardPage() {
                       className="rounded-xl border border-white/10 bg-[#090B10] px-3 py-2 text-xs text-white"
                     />
                     <select
+                      aria-label="Danh mục sản phẩm"
+                      value={newProdCategoryId || data.categories[0]?.id || ""}
+                      onChange={(e) => setNewProdCategoryId(e.target.value)}
+                      className="rounded-xl border border-white/10 bg-[#090B10] px-3 py-2 text-xs text-white"
+                    >
+                      {data.categories.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      aria-label="Hãng sản xuất"
+                      value={newProdBrandId || data.brands[0]?.id || ""}
+                      onChange={(e) => setNewProdBrandId(e.target.value)}
+                      className="rounded-xl border border-white/10 bg-[#090B10] px-3 py-2 text-xs text-white"
+                    >
+                      {data.brands.map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {b.name}
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      aria-label="Trạng thái sản phẩm"
                       value={newProdStatus}
                       onChange={(e) =>
                         setNewProdStatus(e.target.value as "IN_STOCK" | "PRE_ORDER")
@@ -414,6 +587,7 @@ export default function AdminDashboardPage() {
                     </select>
                     <input
                       type="number"
+                      min={0}
                       required
                       value={newProdPrice}
                       onChange={(e) => setNewProdPrice(e.target.value)}
@@ -422,6 +596,7 @@ export default function AdminDashboardPage() {
                     />
                     <input
                       type="number"
+                      min={0}
                       required
                       value={newProdStock}
                       onChange={(e) => setNewProdStock(e.target.value)}
@@ -430,9 +605,150 @@ export default function AdminDashboardPage() {
                     />
                     <button
                       type="submit"
-                      className="sm:col-span-2 rounded-xl bg-cyan-400 py-2.5 text-xs font-bold text-slate-950"
+                      disabled={isSubmitting}
+                      className="sm:col-span-2 rounded-xl bg-cyan-400 py-2.5 text-xs font-bold text-slate-950 disabled:opacity-50"
                     >
-                      Lưu lên Supabase
+                      {isSubmitting ? "Đang lưu..." : "Lưu lên Supabase"}
+                    </button>
+                  </form>
+                )}
+
+                <div className="flex flex-wrap items-center gap-3">
+                  <div className="relative flex-1 min-w-[220px]">
+                    <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                    <input
+                      value={prodQuery}
+                      onChange={(e) => {
+                        setProdQuery(e.target.value);
+                        setProdPage(1);
+                      }}
+                      placeholder="Tìm sản phẩm theo tên hoặc tỉ lệ..."
+                      className="w-full rounded-xl border border-white/10 bg-[#121620] py-2 pl-9 pr-3 text-xs text-white focus:border-cyan-400 focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                {editingProduct && (
+                    <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      const ok = await sendPatch({
+                        action: "UPDATE_PRODUCT",
+                        productId: editingProduct.productId,
+                        variantId: editingProduct.variantId,
+                        name: editingProduct.name,
+                        scale: editingProduct.scale,
+                        categoryId: editingProduct.categoryId || null,
+                        brandId: editingProduct.brandId || null,
+                        status: editingProduct.status,
+                        price: Number(editingProduct.price),
+                        stock: Number(editingProduct.stock),
+                      });
+                      if (ok) setEditingProduct(null);
+                    }}
+                    className="grid gap-3 rounded-2xl border border-amber-400/30 bg-[#121620] p-5 sm:grid-cols-2"
+                  >
+                    <div className="flex items-center justify-between sm:col-span-2">
+                      <h3 className="text-xs font-bold text-amber-300">
+                        Chỉnh sửa sản phẩm
+                      </h3>
+                      <button
+                        type="button"
+                        onClick={() => setEditingProduct(null)}
+                        className="text-xs text-slate-400 hover:text-white"
+                      >
+                        Đóng
+                      </button>
+                    </div>
+                    <input
+                      required
+                      aria-label="Tên sản phẩm"
+                      placeholder="Tên sản phẩm"
+                      value={editingProduct.name}
+                      onChange={(e) =>
+                        setEditingProduct({ ...editingProduct, name: e.target.value })
+                      }
+                      className="sm:col-span-2 rounded-xl border border-white/10 bg-[#090B10] px-3 py-2 text-xs text-white"
+                    />
+                    <input
+                      aria-label="Tỉ lệ"
+                      placeholder="Tỉ lệ (vd: 1/7)"
+                      value={editingProduct.scale}
+                      onChange={(e) =>
+                        setEditingProduct({ ...editingProduct, scale: e.target.value })
+                      }
+                      className="rounded-xl border border-white/10 bg-[#090B10] px-3 py-2 text-xs text-white"
+                    />
+                    <select
+                      aria-label="Danh mục"
+                      value={editingProduct.categoryId}
+                      onChange={(e) =>
+                        setEditingProduct({ ...editingProduct, categoryId: e.target.value })
+                      }
+                      className="rounded-xl border border-white/10 bg-[#090B10] px-3 py-2 text-xs text-white"
+                    >
+                      {data.categories.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      aria-label="Hãng sản xuất"
+                      value={editingProduct.brandId}
+                      onChange={(e) =>
+                        setEditingProduct({ ...editingProduct, brandId: e.target.value })
+                      }
+                      className="rounded-xl border border-white/10 bg-[#090B10] px-3 py-2 text-xs text-white"
+                    >
+                      {data.brands.map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {b.name}
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      aria-label="Trạng thái"
+                      value={editingProduct.status}
+                      onChange={(e) =>
+                        setEditingProduct({ ...editingProduct, status: e.target.value })
+                      }
+                      className="rounded-xl border border-white/10 bg-[#090B10] px-3 py-2 text-xs text-white"
+                    >
+                      <option value="PRE_ORDER">PRE_ORDER</option>
+                      <option value="IN_STOCK">IN_STOCK</option>
+                      <option value="SOLD_OUT">SOLD_OUT</option>
+                    </select>
+                    <input
+                      type="number"
+                      min={0}
+                      required
+                      aria-label="Giá bán"
+                      placeholder="Giá bán (VND)"
+                      value={editingProduct.price}
+                      onChange={(e) =>
+                        setEditingProduct({ ...editingProduct, price: e.target.value })
+                      }
+                      className="rounded-xl border border-white/10 bg-[#090B10] px-3 py-2 text-xs text-white"
+                    />
+                    <input
+                      type="number"
+                      min={0}
+                      required
+                      aria-label="Tồn kho"
+                      placeholder="Số lượng tồn"
+                      value={editingProduct.stock}
+                      onChange={(e) =>
+                        setEditingProduct({ ...editingProduct, stock: e.target.value })
+                      }
+                      className="rounded-xl border border-white/10 bg-[#090B10] px-3 py-2 text-xs text-white"
+                    />
+                    <button
+                      type="submit"
+                      disabled={isSubmitting}
+                      className="sm:col-span-2 rounded-xl bg-amber-400 py-2 text-xs font-bold text-slate-950 disabled:opacity-50"
+                    >
+                      {isSubmitting ? "Đang lưu..." : "Lưu thay đổi"}
                     </button>
                   </form>
                 )}
@@ -447,59 +763,153 @@ export default function AdminDashboardPage() {
                         <th className="p-4">Giá / Cọc 30%</th>
                         <th className="p-4">Tồn / Slot</th>
                         <th className="p-4">Ảnh thật</th>
+                        <th className="p-4 text-right">Thao tác</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-white/[0.06]">
-                      {data.products.map((p) => {
-                        const v = p.product_variants[0];
-                        return (
-                          <tr key={p.id} className="hover:bg-white/[0.02]">
-                            <td className="p-4 font-semibold text-white">{p.name}</td>
-                            <td className="p-4 text-slate-300">{p.scale}</td>
-                            <td className="p-4">
-                              <span
-                                className={`rounded-md px-2 py-0.5 text-[11px] font-bold ${
-                                  v?.status === "IN_STOCK"
-                                    ? "bg-emerald-500/20 text-emerald-300"
-                                    : "bg-amber-400/20 text-amber-300"
-                                }`}
-                              >
-                                {v?.status ?? "N/A"}
-                              </span>
-                            </td>
-                            <td className="p-4 tabular-nums">
-                              <span className="text-white">
-                                {formatVND(v?.price ?? 0)}
-                              </span>
-                              {v?.status === "PRE_ORDER" && (
-                                <span className="block text-[11px] text-amber-300">
-                                  Cọc: {formatVND(calcDeposit30(v.price))}
-                                </span>
-                              )}
-                            </td>
-                            <td className="p-4 tabular-nums text-slate-300">
-                              {v?.stock_quantity ?? 0}
-                            </td>
-                            <td className="p-4">
-                              <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-2.5 py-1 text-[11px] font-semibold text-cyan-300 hover:bg-cyan-500/20">
-                                {uploadingId === p.id ? "Đang tải..." : "Upload ảnh"}
-                                <input
-                                  type="file"
-                                  accept="image/*"
-                                  className="hidden"
-                                  onChange={(e) => {
-                                    const f = e.target.files?.[0];
-                                    if (f) handleUploadImage(p.id, f);
-                                  }}
-                                />
-                              </label>
-                            </td>
-                          </tr>
+                      {(() => {
+                        const q = prodQuery.trim().toLowerCase();
+                        const filtered = q
+                          ? data.products.filter(
+                              (p) =>
+                                p.name.toLowerCase().includes(q) ||
+                                p.scale.toLowerCase().includes(q)
+                            )
+                          : data.products;
+                        const pageSize = 12;
+                        const pageItems = filtered.slice(
+                          (prodPage - 1) * pageSize,
+                          prodPage * pageSize
                         );
-                      })}
+                        return pageItems.map((p) => {
+                          const v = p.product_variants[0];
+                          return (
+                            <tr key={p.id} className="hover:bg-white/[0.02]">
+                              <td className="p-4 font-semibold text-white">{p.name}</td>
+                              <td className="p-4 text-slate-300">{p.scale}</td>
+                              <td className="p-4">
+                                <span
+                                  className={`rounded-md px-2 py-0.5 text-[11px] font-bold ${
+                                    v?.status === "IN_STOCK"
+                                      ? "bg-emerald-500/20 text-emerald-300"
+                                      : v?.status === "SOLD_OUT"
+                                        ? "bg-rose-500/20 text-rose-300"
+                                        : "bg-amber-400/20 text-amber-300"
+                                  }`}
+                                >
+                                  {v?.status ?? "N/A"}
+                                </span>
+                              </td>
+                              <td className="p-4 tabular-nums">
+                                <span className="text-white">
+                                  {formatVND(v?.price ?? 0)}
+                                </span>
+                                {v?.status === "PRE_ORDER" && (
+                                  <span className="block text-[11px] text-amber-300">
+                                    Cọc: {formatVND(calcDeposit30(v.price))}
+                                  </span>
+                                )}
+                              </td>
+                              <td className="p-4 tabular-nums text-slate-300">
+                                {v?.stock_quantity ?? 0}
+                              </td>
+                              <td className="p-4">
+                                <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-2.5 py-1 text-[11px] font-semibold text-cyan-300 hover:bg-cyan-500/20">
+                                  {uploadingId === p.id ? "Đang tải..." : "Upload ảnh"}
+                                  <input
+                                    type="file"
+                                    accept="image/*"
+                                    className="hidden"
+                                    onChange={(e) => {
+                                      const f = e.target.files?.[0];
+                                      if (f) handleUploadImage(p.id, f);
+                                    }}
+                                  />
+                                </label>
+                              </td>
+                              <td className="p-4 text-right">
+                                <div className="inline-flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    aria-label={`Sửa ${p.name}`}
+                                    onClick={() =>
+                                      setEditingProduct({
+                                        productId: p.id,
+                                        variantId: v?.id ?? "",
+                                        name: p.name,
+                                        scale: p.scale,
+                                        categoryId: p.category_id ?? data.categories[0]?.id ?? "",
+                                        brandId: p.brand_id ?? data.brands[0]?.id ?? "",
+                                        status: v?.status ?? "IN_STOCK",
+                                        price: String(v?.price ?? 0),
+                                        stock: String(v?.stock_quantity ?? 0),
+                                      })
+                                    }
+                                    className="rounded-lg border border-white/10 bg-white/5 p-1.5 text-slate-300 hover:text-cyan-400"
+                                    title="Sửa"
+                                  >
+                                    <Pencil className="h-3.5 w-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    aria-label={`Xóa ${p.name}`}
+                                    onClick={() => {
+                                      if (confirm(`Xóa sản phẩm "${p.name}"?`)) {
+                                        sendPatch({ action: "DELETE_PRODUCT", productId: p.id });
+                                      }
+                                    }}
+                                    className="rounded-lg border border-rose-500/20 bg-rose-500/10 p-1.5 text-rose-300 hover:bg-rose-500/20"
+                                    title="Xóa"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        });
+                      })()}
                     </tbody>
                   </table>
                 </div>
+
+                {(() => {
+                  const q = prodQuery.trim().toLowerCase();
+                  const total = q
+                    ? data.products.filter(
+                        (p) =>
+                          p.name.toLowerCase().includes(q) ||
+                          p.scale.toLowerCase().includes(q)
+                      ).length
+                    : data.products.length;
+                  const totalPages = Math.max(1, Math.ceil(total / 12));
+                  if (totalPages <= 1) return null;
+                  return (
+                    <div className="flex items-center justify-between text-xs text-slate-400">
+                      <span>
+                        Trang {prodPage}/{totalPages} ({total} sản phẩm)
+                      </span>
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          disabled={prodPage <= 1}
+                          onClick={() => setProdPage((p) => Math.max(1, p - 1))}
+                          className="rounded-lg border border-white/10 px-3 py-1 disabled:opacity-40"
+                        >
+                          Trước
+                        </button>
+                        <button
+                          type="button"
+                          disabled={prodPage >= totalPages}
+                          onClick={() => setProdPage((p) => Math.min(totalPages, p + 1))}
+                          className="rounded-lg border border-white/10 px-3 py-1 disabled:opacity-40"
+                        >
+                          Sau
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
             )}
 
@@ -518,15 +928,36 @@ export default function AdminDashboardPage() {
                         className="flex flex-col justify-between gap-3 rounded-xl border border-white/[0.07] bg-[#090B10] p-4 sm:flex-row sm:items-center text-xs"
                       >
                         <div>
-                          <span className="font-bold text-cyan-400">{o.order_code}</span> •{" "}
-                          <span className="text-white">{o.customer_name}</span> ({o.customer_phone})
+                          <span className="font-bold text-cyan-400">{o.order_code}</span>{" "}
+                          <span className="rounded bg-white/5 px-1.5 py-0.5 text-[10px] text-slate-300">
+                            {o.order_type}
+                          </span>{" "}
+                          • <span className="text-white">{o.customer_name}</span> ({o.customer_phone})
                           <p className="mt-0.5 text-slate-400 tabular-nums">
-                            Tổng: {formatVND(o.total_amount)} • Cọc: {formatVND(o.deposit_amount)} • Còn lại: {formatVND(o.remaining_amount)}
+                            {o.order_type === "PRE_ORDER"
+                              ? `Tổng: ${formatVND(o.total_amount)} • Cọc 30%: ${formatVND(o.deposit_amount)} • Đã thu: ${formatVND(o.paid_amount ?? 0)} • Còn thiếu: ${formatVND(Math.max(0, o.total_amount - (o.paid_amount ?? 0)))}`
+                              : `Tổng: ${formatVND(o.total_amount)} • Đã thu: ${formatVND(o.paid_amount ?? 0)} • Còn lại: ${formatVND(o.remaining_amount)}`}
                           </p>
+                          {o.order_items && o.order_items.length > 0 && (
+                            <p className="mt-1 text-slate-300">
+                              Sản phẩm:{" "}
+                              {o.order_items
+                                .map((it) => `${it.quantity}× ${it.product_name_snapshot} (${it.variant_name_snapshot})`)
+                                .join(", ")}
+                            </p>
+                          )}
+                          {o.shipping_address?.address && (
+                            <p className="mt-0.5 text-slate-400">
+                              Địa chỉ: {o.shipping_address.address}
+                            </p>
+                          )}
+                          {o.note && (
+                            <p className="mt-1 text-[11px] text-amber-300/90">Ghi chú: {o.note}</p>
+                          )}
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="rounded-lg bg-amber-400/20 px-2.5 py-1 font-bold text-amber-300">
-                            {o.status}
+                            {ORDER_STATUS_LABELS[o.status] ?? o.status}
                           </span>
                           {o.order_type === "PRE_ORDER" && o.status === "PENDING_PAYMENT" && (
                             <button
@@ -558,6 +989,54 @@ export default function AdminDashboardPage() {
                               Báo hàng đã về (Thu 70%)
                             </button>
                           )}
+                          {o.order_type === "PRE_ORDER" && o.status === "ARRIVED_NOTIFY" && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                sendPatch({
+                                  action: "UPDATE_ORDER_STATUS",
+                                  orderId: o.id,
+                                  status: "COMPLETED",
+                                })
+                              }
+                              className="rounded-lg bg-emerald-400 px-3 py-1 font-bold text-slate-950"
+                            >
+                              Xác nhận thu 70% & Hoàn tất
+                            </button>
+                          )}
+                          {o.order_type === "IN_STOCK" &&
+                            (o.status === "PENDING_PAYMENT" || o.status === "PROCESSING") && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  sendPatch({
+                                    action: "UPDATE_ORDER_STATUS",
+                                    orderId: o.id,
+                                    status: "COMPLETED",
+                                  })
+                                }
+                                className="rounded-lg bg-emerald-400 px-3 py-1 font-bold text-slate-950"
+                              >
+                                Hoàn tất giao hàng
+                              </button>
+                            )}
+                          {o.status !== "COMPLETED" && o.status !== "CANCELLED" && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (confirm(`Hủy đơn ${o.order_code}?`)) {
+                                  sendPatch({
+                                    action: "UPDATE_ORDER_STATUS",
+                                    orderId: o.id,
+                                    status: "CANCELLED",
+                                  });
+                                }
+                              }}
+                              className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1 font-semibold text-rose-300 hover:bg-rose-500/20"
+                            >
+                              Hủy đơn
+                            </button>
+                          )}
                         </div>
                       </div>
                     ))
@@ -572,17 +1051,141 @@ export default function AdminDashboardPage() {
                   Danh Mục & Hãng ({data.categories.length} dòng • {data.brands.length} hãng)
                 </h1>
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="rounded-2xl border border-white/10 bg-[#121620] p-5 text-xs space-y-2">
+                  <div className="rounded-2xl border border-white/10 bg-[#121620] p-5 text-xs space-y-3">
                     <h2 className="font-bold text-cyan-400">Dòng mô hình</h2>
-                    {data.categories.map((c) => (
-                      <p key={c.id} className="text-slate-200">• {c.name}</p>
-                    ))}
+                    <form
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        if (!newCategoryName.trim()) return;
+                        const ok = await sendPatch({ action: "CREATE_CATEGORY", name: newCategoryName });
+                        if (ok) setNewCategoryName("");
+                      }}
+                      className="flex gap-2"
+                    >
+                      <input
+                        value={newCategoryName}
+                        onChange={(e) => setNewCategoryName(e.target.value)}
+                        placeholder="Thêm dòng mới..."
+                        className="flex-1 rounded-lg border border-white/10 bg-[#090B10] px-3 py-1.5 text-white"
+                      />
+                      <button type="submit" className="rounded-lg bg-cyan-400 px-3 py-1.5 font-bold text-slate-950">
+                        Thêm
+                      </button>
+                    </form>
+                    <div className="space-y-2">
+                      {data.categories.map((c) => (
+                        <div key={c.id} className="flex items-center justify-between gap-2 rounded-lg bg-[#090B10] px-3 py-2">
+                          {editingCat?.id === c.id ? (
+                            <div className="flex flex-1 gap-1.5">
+                              <input
+                                value={editingCat.name}
+                                onChange={(e) => setEditingCat({ ...editingCat, name: e.target.value })}
+                                className="flex-1 rounded border border-white/15 bg-[#121620] px-2 py-1 text-white"
+                              />
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  const ok = await sendPatch({ action: "UPDATE_CATEGORY", id: c.id, name: editingCat.name });
+                                  if (ok) setEditingCat(null);
+                                }}
+                                className="text-emerald-400"
+                              >
+                                <Check className="h-4 w-4" />
+                              </button>
+                              <button type="button" onClick={() => setEditingCat(null)} className="text-slate-400">
+                                <X className="h-4 w-4" />
+                              </button>
+                            </div>
+                          ) : (
+                            <>
+                              <span className="text-slate-200">{c.name}</span>
+                              <div className="flex gap-1.5">
+                                <button type="button" onClick={() => setEditingCat({ id: c.id, name: c.name })} className="text-slate-400 hover:text-cyan-400">
+                                  <Pencil className="h-3.5 w-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (confirm(`Xóa danh mục "${c.name}"?`)) sendPatch({ action: "DELETE_CATEGORY", id: c.id });
+                                  }}
+                                  className="text-rose-400 hover:text-rose-300"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+                            </>
+                          )}
+                        </div>
+                      ))}
+                    </div>
                   </div>
-                  <div className="rounded-2xl border border-white/10 bg-[#121620] p-5 text-xs space-y-2">
+                  <div className="rounded-2xl border border-white/10 bg-[#121620] p-5 text-xs space-y-3">
                     <h2 className="font-bold text-cyan-400">Hãng sản xuất</h2>
-                    {data.brands.map((b) => (
-                      <p key={b.id} className="text-slate-200">• {b.name}</p>
-                    ))}
+                    <form
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        if (!newBrandName.trim()) return;
+                        const ok = await sendPatch({ action: "CREATE_BRAND", name: newBrandName });
+                        if (ok) setNewBrandName("");
+                      }}
+                      className="flex gap-2"
+                    >
+                      <input
+                        value={newBrandName}
+                        onChange={(e) => setNewBrandName(e.target.value)}
+                        placeholder="Thêm hãng mới..."
+                        className="flex-1 rounded-lg border border-white/10 bg-[#090B10] px-3 py-1.5 text-white"
+                      />
+                      <button type="submit" className="rounded-lg bg-cyan-400 px-3 py-1.5 font-bold text-slate-950">
+                        Thêm
+                      </button>
+                    </form>
+                    <div className="space-y-2">
+                      {data.brands.map((b) => (
+                        <div key={b.id} className="flex items-center justify-between gap-2 rounded-lg bg-[#090B10] px-3 py-2">
+                          {editingBrand?.id === b.id ? (
+                            <div className="flex flex-1 gap-1.5">
+                              <input
+                                value={editingBrand.name}
+                                onChange={(e) => setEditingBrand({ ...editingBrand, name: e.target.value })}
+                                className="flex-1 rounded border border-white/15 bg-[#121620] px-2 py-1 text-white"
+                              />
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  const ok = await sendPatch({ action: "UPDATE_BRAND", id: b.id, name: editingBrand.name });
+                                  if (ok) setEditingBrand(null);
+                                }}
+                                className="text-emerald-400"
+                              >
+                                <Check className="h-4 w-4" />
+                              </button>
+                              <button type="button" onClick={() => setEditingBrand(null)} className="text-slate-400">
+                                <X className="h-4 w-4" />
+                              </button>
+                            </div>
+                          ) : (
+                            <>
+                              <span className="text-slate-200">{b.name}</span>
+                              <div className="flex gap-1.5">
+                                <button type="button" onClick={() => setEditingBrand({ id: b.id, name: b.name })} className="text-slate-400 hover:text-cyan-400">
+                                  <Pencil className="h-3.5 w-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (confirm(`Xóa hãng "${b.name}"?`)) sendPatch({ action: "DELETE_BRAND", id: b.id });
+                                  }}
+                                  className="text-rose-400 hover:text-rose-300"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+                            </>
+                          )}
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -594,25 +1197,35 @@ export default function AdminDashboardPage() {
                   Quản Lý Tài Khoản ({data.profiles.length})
                 </h1>
                 <div className="rounded-2xl border border-white/10 bg-[#121620] p-5 space-y-3 text-xs">
-                  {data.profiles.map((u) => (
-                    <div
-                      key={u.id}
-                      className="flex items-center justify-between rounded-xl border border-white/[0.07] bg-[#090B10] p-4"
-                    >
-                      <div>
-                        <p className="font-bold text-white">{u.full_name}</p>
-                        <p className="text-slate-400">Role: {u.role}</p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          sendPatch({
-                            action: "TOGGLE_USER_LOCK",
-                            targetUserId: u.id,
-                            isLocked: !u.is_locked,
-                          })
-                        }
-                        className={`flex items-center gap-1 rounded-lg border px-3 py-1 font-semibold ${
+                  {data.profiles.map((u) => {
+                    const isSelf = u.id === data.currentUserId;
+                    return (
+                      <div
+                        key={u.id}
+                        className="flex items-center justify-between rounded-xl border border-white/[0.07] bg-[#090B10] p-4"
+                      >
+                        <div>
+                          <p className="font-bold text-white">
+                            {u.full_name}{" "}
+                            {isSelf && (
+                              <span className="ml-1 rounded bg-cyan-500/20 px-1.5 py-0.5 text-[10px] text-cyan-300">
+                                Bạn
+                              </span>
+                            )}
+                          </p>
+                          <p className="text-slate-400">Role: {u.role}</p>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={isSelf}
+                          onClick={() =>
+                            sendPatch({
+                              action: "TOGGLE_USER_LOCK",
+                              targetUserId: u.id,
+                              isLocked: !u.is_locked,
+                            })
+                          }
+                          className={`flex items-center gap-1 rounded-lg border px-3 py-1 font-semibold disabled:cursor-not-allowed disabled:opacity-40 ${
                           u.is_locked
                             ? "border-emerald-500/30 text-emerald-300"
                             : "border-rose-500/30 text-rose-300"
@@ -629,7 +1242,8 @@ export default function AdminDashboardPage() {
                         )}
                       </button>
                     </div>
-                  ))}
+                  );
+                  })}
                 </div>
               </div>
             )}
@@ -654,43 +1268,68 @@ export default function AdminDashboardPage() {
                   <form
                     onSubmit={async (e) => {
                       e.preventDefault();
-                      await sendPatch({
+                      const ok = await sendPatch({
                         action: "CREATE_BANNER",
                         title: newBannerTitle,
                         subtitle: newBannerSub,
+                        imageUrl: newBannerImageUrl,
                         linkUrl: newBannerLink,
-                        position: "PROMO_STRIP",
+                        position: newBannerPosition,
                       });
-                      setNewBannerTitle("");
-                      setNewBannerSub("");
-                      setShowAddBanner(false);
+                      if (ok) {
+                        setNewBannerTitle("");
+                        setNewBannerSub("");
+                        setShowAddBanner(false);
+                      }
                     }}
-                    className="grid gap-3 rounded-2xl border border-cyan-500/30 bg-[#121620] p-5 sm:grid-cols-3"
+                    className="grid gap-3 rounded-2xl border border-cyan-500/30 bg-[#121620] p-5 sm:grid-cols-2"
                   >
                     <input
                       required
+                      aria-label="Tiêu đề banner"
                       value={newBannerTitle}
                       onChange={(e) => setNewBannerTitle(e.target.value)}
                       placeholder="Tiêu đề banner"
                       className="rounded-xl border border-white/10 bg-[#090B10] px-3 py-2 text-xs text-white"
                     />
                     <input
+                      aria-label="Mô tả phụ banner"
                       value={newBannerSub}
                       onChange={(e) => setNewBannerSub(e.target.value)}
                       placeholder="Mô tả phụ / Khuyến mãi"
                       className="rounded-xl border border-white/10 bg-[#090B10] px-3 py-2 text-xs text-white"
                     />
                     <input
+                      aria-label="URL ảnh banner"
+                      value={newBannerImageUrl}
+                      onChange={(e) => setNewBannerImageUrl(e.target.value)}
+                      placeholder="URL ảnh (/images/... hoặc https://...)"
+                      className="rounded-xl border border-white/10 bg-[#090B10] px-3 py-2 text-xs text-white"
+                    />
+                    <input
+                      aria-label="Link đích banner"
                       value={newBannerLink}
                       onChange={(e) => setNewBannerLink(e.target.value)}
                       placeholder="Link đích (vd: /vouchers)"
                       className="rounded-xl border border-white/10 bg-[#090B10] px-3 py-2 text-xs text-white"
                     />
+                    <select
+                      aria-label="Vị trí hiển thị banner"
+                      value={newBannerPosition}
+                      onChange={(e) =>
+                        setNewBannerPosition(e.target.value as "PROMO_STRIP" | "HERO")
+                      }
+                      className="sm:col-span-2 rounded-xl border border-white/10 bg-[#090B10] px-3 py-2 text-xs text-white"
+                    >
+                      <option value="PROMO_STRIP">PROMO_STRIP (Dải banner ngang)</option>
+                      <option value="HERO">HERO (Banner chính)</option>
+                    </select>
                     <button
                       type="submit"
-                      className="sm:col-span-3 rounded-xl bg-cyan-400 py-2.5 text-xs font-bold text-slate-950"
+                      disabled={isSubmitting}
+                      className="sm:col-span-2 rounded-xl bg-cyan-400 py-2.5 text-xs font-bold text-slate-950 disabled:opacity-50"
                     >
-                      Lưu Banner lên Supabase
+                      {isSubmitting ? "Đang lưu..." : "Lưu Banner lên Supabase"}
                     </button>
                   </form>
                 )}
@@ -704,29 +1343,127 @@ export default function AdminDashboardPage() {
                     data.banners.map((b) => (
                       <div
                         key={b.id}
-                        className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.07] bg-[#090B10] p-4"
+                        className="flex flex-col gap-3 rounded-xl border border-white/[0.07] bg-[#090B10] p-4 sm:flex-row sm:items-center sm:justify-between"
                       >
-                        <div>
-                          <p className="font-bold text-white">{b.title}</p>
-                          <p className="text-slate-400">Vị trí: {b.position}</p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            sendPatch({
-                              action: "TOGGLE_BANNER",
-                              bannerId: b.id,
-                              isActive: !b.is_active,
-                            })
-                          }
-                          className={`rounded-lg px-3 py-1 font-bold ${
-                            b.is_active
-                              ? "bg-emerald-500/20 text-emerald-300"
-                              : "bg-slate-700/40 text-slate-400"
-                          }`}
-                        >
-                          {b.is_active ? "Đang hiện" : "Đã ẩn"}
-                        </button>
+                        {editingBanner?.id === b.id ? (
+                          <div className="grid flex-1 gap-2 sm:grid-cols-2">
+                            <input
+                              aria-label="Tiêu đề banner"
+                              placeholder="Tiêu đề"
+                              value={editingBanner.title}
+                              onChange={(e) => setEditingBanner({ ...editingBanner, title: e.target.value })}
+                              className="rounded-lg border border-white/15 bg-[#121620] px-2.5 py-1.5 text-white"
+                            />
+                            <input
+                              aria-label="Mô tả phụ"
+                              placeholder="Mô tả phụ"
+                              value={editingBanner.subtitle}
+                              onChange={(e) => setEditingBanner({ ...editingBanner, subtitle: e.target.value })}
+                              className="rounded-lg border border-white/15 bg-[#121620] px-2.5 py-1.5 text-white"
+                            />
+                            <input
+                              aria-label="Link đích"
+                              placeholder="Link đích"
+                              value={editingBanner.linkUrl}
+                              onChange={(e) => setEditingBanner({ ...editingBanner, linkUrl: e.target.value })}
+                              className="rounded-lg border border-white/15 bg-[#121620] px-2.5 py-1.5 text-white"
+                            />
+                            <select
+                              aria-label="Vị trí"
+                              value={editingBanner.position}
+                              onChange={(e) => setEditingBanner({ ...editingBanner, position: e.target.value })}
+                              className="rounded-lg border border-white/15 bg-[#121620] px-2.5 py-1.5 text-white"
+                            >
+                              <option value="PROMO_STRIP">PROMO_STRIP</option>
+                              <option value="HERO">HERO</option>
+                            </select>
+                            <div className="flex gap-2 sm:col-span-2">
+                              <button
+                                type="button"
+                                disabled={isSubmitting}
+                                onClick={async () => {
+                                  const ok = await sendPatch({
+                                    action: "UPDATE_BANNER",
+                                    bannerId: b.id,
+                                    title: editingBanner.title,
+                                    subtitle: editingBanner.subtitle,
+                                    imageUrl: editingBanner.imageUrl,
+                                    linkUrl: editingBanner.linkUrl,
+                                    position: editingBanner.position,
+                                  });
+                                  if (ok) setEditingBanner(null);
+                                }}
+                                className="rounded-lg bg-emerald-400 px-3 py-1.5 font-bold text-slate-950 disabled:opacity-50"
+                              >
+                                Lưu
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setEditingBanner(null)}
+                                className="rounded-lg border border-white/10 px-2.5 py-1.5 text-slate-400"
+                              >
+                                Hủy
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <>
+                            <div>
+                              <p className="font-bold text-white">{b.title}</p>
+                              <p className="text-slate-400">
+                                Vị trí: {b.position} • Link: {b.link_url ?? "/products"}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  sendPatch({
+                                    action: "TOGGLE_BANNER",
+                                    bannerId: b.id,
+                                    isActive: !b.is_active,
+                                  })
+                                }
+                                className={`rounded-lg px-3 py-1 font-bold ${
+                                  b.is_active
+                                    ? "bg-emerald-500/20 text-emerald-300"
+                                    : "bg-slate-700/40 text-slate-400"
+                                }`}
+                              >
+                                {b.is_active ? "Đang hiện" : "Đã ẩn"}
+                              </button>
+                              <button
+                                type="button"
+                                aria-label={`Sửa banner ${b.title}`}
+                                onClick={() =>
+                                  setEditingBanner({
+                                    id: b.id,
+                                    title: b.title,
+                                    subtitle: b.subtitle ?? "",
+                                    imageUrl: "",
+                                    linkUrl: b.link_url ?? "/products",
+                                    position: b.position ?? "PROMO_STRIP",
+                                  })
+                                }
+                                className="rounded-lg border border-white/10 p-1.5 text-slate-300 hover:text-cyan-400"
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                aria-label={`Xóa banner ${b.title}`}
+                                onClick={() => {
+                                  if (confirm(`Xóa banner "${b.title}"?`)) {
+                                    sendPatch({ action: "DELETE_BANNER", bannerId: b.id });
+                                  }
+                                }}
+                                className="rounded-lg border border-rose-500/20 bg-rose-500/10 p-1.5 text-rose-300"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          </>
+                        )}
                       </div>
                     ))
                   )}
@@ -757,6 +1494,7 @@ export default function AdminDashboardPage() {
                   >
                     <input
                       required
+                      aria-label="Mã voucher"
                       value={newVoucherCode}
                       onChange={(e) => setNewVoucherCode(e.target.value)}
                       placeholder="Mã (vd: SALE150)"
@@ -764,24 +1502,60 @@ export default function AdminDashboardPage() {
                     />
                     <input
                       required
+                      aria-label="Tiêu đề ưu đãi"
                       value={newVoucherTitle}
                       onChange={(e) => setNewVoucherTitle(e.target.value)}
                       placeholder="Tiêu đề ưu đãi"
                       className="rounded-xl border border-white/10 bg-[#090B10] px-3 py-2 text-xs text-white"
                     />
+                    <select
+                      aria-label="Loại giảm giá"
+                      value={newVoucherType}
+                      onChange={(e) =>
+                        setNewVoucherType(e.target.value as "FIXED" | "PERCENT")
+                      }
+                      className="rounded-xl border border-white/10 bg-[#090B10] px-3 py-2 text-xs text-white"
+                    >
+                      <option value="FIXED">Giảm số tiền cố định (VND)</option>
+                      <option value="PERCENT">Giảm theo phần trăm (%)</option>
+                    </select>
                     <input
                       type="number"
+                      min={1}
                       required
+                      aria-label="Giá trị giảm"
                       value={newVoucherValue}
                       onChange={(e) => setNewVoucherValue(e.target.value)}
-                      placeholder="Số tiền giảm (VND)"
+                      placeholder={newVoucherType === "PERCENT" ? "Phần trăm (vd: 10)" : "Số tiền giảm (VND)"}
                       className="rounded-xl border border-white/10 bg-[#090B10] px-3 py-2 text-xs text-white"
                     />
+                    <input
+                      type="number"
+                      min={0}
+                      aria-label="Đơn tối thiểu"
+                      value={newVoucherMinOrder}
+                      onChange={(e) => setNewVoucherMinOrder(e.target.value)}
+                      placeholder="Đơn tối thiểu (VND)"
+                      className="rounded-xl border border-white/10 bg-[#090B10] px-3 py-2 text-xs text-white"
+                    />
+                    <select
+                      aria-label="Phạm vi áp dụng"
+                      value={newVoucherScope}
+                      onChange={(e) =>
+                        setNewVoucherScope(e.target.value as "ALL" | "IN_STOCK" | "PRE_ORDER")
+                      }
+                      className="rounded-xl border border-white/10 bg-[#090B10] px-3 py-2 text-xs text-white"
+                    >
+                      <option value="ALL">Áp dụng tất cả</option>
+                      <option value="IN_STOCK">Chỉ Hàng có sẵn</option>
+                      <option value="PRE_ORDER">Chỉ Pre-order</option>
+                    </select>
                     <button
                       type="submit"
-                      className="sm:col-span-3 rounded-xl bg-cyan-400 py-2.5 text-xs font-bold text-slate-950"
+                      disabled={isSubmitting}
+                      className="sm:col-span-3 rounded-xl bg-cyan-400 py-2.5 text-xs font-bold text-slate-950 disabled:opacity-50"
                     >
-                      Tạo Voucher trên Supabase
+                      {isSubmitting ? "Đang tạo..." : "Tạo Voucher trên Supabase"}
                     </button>
                   </form>
                 )}
@@ -790,11 +1564,98 @@ export default function AdminDashboardPage() {
                   {data.vouchers.map((v) => (
                     <div
                       key={v.id}
-                      className="rounded-2xl border border-white/10 bg-[#121620] p-4 text-xs"
+                      className="rounded-2xl border border-white/10 bg-[#121620] p-4 text-xs space-y-2"
                     >
-                      <span className="font-bold text-cyan-400">{v.code}</span>
-                      <p className="mt-1 font-semibold text-white">{v.title}</p>
-                      <p className="mt-1 text-slate-400">Áp dụng: {v.applicable_type}</p>
+                      {editingVoucher?.id === v.id ? (
+                        <div className="space-y-2">
+                          <input
+                            value={editingVoucher.title}
+                            onChange={(e) => setEditingVoucher({ ...editingVoucher, title: e.target.value })}
+                            className="w-full rounded-lg border border-white/15 bg-[#090B10] px-2.5 py-1.5 text-white"
+                          />
+                          <input
+                            type="number"
+                            value={editingVoucher.discountValue}
+                            onChange={(e) => setEditingVoucher({ ...editingVoucher, discountValue: e.target.value })}
+                            className="w-full rounded-lg border border-white/15 bg-[#090B10] px-2.5 py-1.5 text-white"
+                          />
+                          <div className="flex gap-2">
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const ok = await sendPatch({
+                                  action: "UPDATE_VOUCHER",
+                                  voucherId: v.id,
+                                  title: editingVoucher.title,
+                                  discountValue: Number(editingVoucher.discountValue),
+                                });
+                                if (ok) setEditingVoucher(null);
+                              }}
+                              className="rounded-lg bg-emerald-400 px-3 py-1 font-bold text-slate-950"
+                            >
+                              Lưu
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditingVoucher(null)}
+                              className="rounded-lg border border-white/10 px-3 py-1 text-slate-400"
+                            >
+                              Hủy
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <>
+                          <div className="flex items-center justify-between">
+                            <span className="font-bold text-cyan-400">{v.code}</span>
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  sendPatch({
+                                    action: "UPDATE_VOUCHER",
+                                    voucherId: v.id,
+                                    isActive: !(v.is_active ?? true),
+                                  })
+                                }
+                                className={`rounded px-2 py-0.5 text-[10px] font-bold ${
+                                  v.is_active !== false
+                                    ? "bg-emerald-500/20 text-emerald-300"
+                                    : "bg-slate-700/40 text-slate-400"
+                                }`}
+                              >
+                                {v.is_active !== false ? "Hoạt động" : "Tạm tắt"}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setEditingVoucher({
+                                    id: v.id,
+                                    title: v.title,
+                                    discountValue: String(v.discount_value ?? 100000),
+                                  })
+                                }
+                                className="text-slate-400 hover:text-cyan-400"
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (confirm(`Xóa voucher "${v.code}"?`)) {
+                                    sendPatch({ action: "DELETE_VOUCHER", voucherId: v.id });
+                                  }
+                                }}
+                                className="text-rose-400 hover:text-rose-300"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                          <p className="font-semibold text-white">{v.title}</p>
+                          <p className="text-slate-400">Áp dụng: {v.applicable_type}</p>
+                        </>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -838,24 +1699,38 @@ export default function AdminDashboardPage() {
                                 </span>
                               )}
                             </div>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                sendPatch({
-                                  action: "TOGGLE_REVIEW_STATUS",
-                                  reviewId: r.id,
-                                  status:
-                                    r.status === "PUBLISHED" ? "HIDDEN" : "PUBLISHED",
-                                })
-                              }
-                              className={`rounded-lg px-2.5 py-1 font-bold ${
-                                r.status === "PUBLISHED"
-                                  ? "bg-emerald-500/20 text-emerald-300"
-                                  : "bg-rose-500/20 text-rose-300"
-                              }`}
-                            >
-                              {r.status === "PUBLISHED" ? "Đang hiện" : "Đã ẩn"}
-                            </button>
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  sendPatch({
+                                    action: "TOGGLE_REVIEW_STATUS",
+                                    reviewId: r.id,
+                                    status:
+                                      r.status === "PUBLISHED" ? "HIDDEN" : "PUBLISHED",
+                                  })
+                                }
+                                className={`rounded-lg px-2.5 py-1 font-bold ${
+                                  r.status === "PUBLISHED"
+                                    ? "bg-emerald-500/20 text-emerald-300"
+                                    : "bg-rose-500/20 text-rose-300"
+                                }`}
+                              >
+                                {r.status === "PUBLISHED" ? "Đang hiện" : "Đã ẩn"}
+                              </button>
+                              <button
+                                type="button"
+                                aria-label={`Xóa đánh giá ${r.id}`}
+                                onClick={() => {
+                                  if (confirm("Xóa đánh giá này?")) {
+                                    sendPatch({ action: "DELETE_REVIEW", reviewId: r.id });
+                                  }
+                                }}
+                                className="rounded-lg border border-rose-500/20 bg-rose-500/10 p-1.5 text-rose-300"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
                           </div>
 
                           <p className="text-slate-300">{r.comment}</p>
@@ -880,20 +1755,23 @@ export default function AdminDashboardPage() {
                             />
                             <button
                               type="button"
+                              disabled={isSubmitting || !(replyDrafts[r.id]?.trim())}
                               onClick={async () => {
                                 const text = replyDrafts[r.id]?.trim();
                                 if (!text) return;
-                                await sendPatch({
+                                const ok = await sendPatch({
                                   action: "REPLY_REVIEW",
                                   reviewId: r.id,
                                   reply: text,
                                 });
-                                setReplyDrafts((prev) => ({
-                                  ...prev,
-                                  [r.id]: "",
-                                }));
+                                if (ok) {
+                                  setReplyDrafts((prev) => ({
+                                    ...prev,
+                                    [r.id]: "",
+                                  }));
+                                }
                               }}
-                              className="rounded-lg bg-cyan-400 px-3 py-1.5 font-bold text-slate-950"
+                              className="rounded-lg bg-cyan-400 px-3 py-1.5 font-bold text-slate-950 disabled:opacity-40"
                             >
                               Gửi trả lời
                             </button>

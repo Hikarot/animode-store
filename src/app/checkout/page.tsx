@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   QrCode,
@@ -12,6 +12,8 @@ import {
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
 import { calcDeposit30, formatVND } from "@/data/mockProducts";
+import { calculateCartPricing } from "@/lib/pricing";
+import { createClient } from "@/lib/supabase/client";
 import { Navbar } from "@/components/Navbar";
 import { CartDrawer } from "@/components/CartDrawer";
 
@@ -32,13 +34,16 @@ export default function CheckoutPage() {
     clearCart,
     wishlist,
     isLoggedIn,
+    userId,
     userEmail,
+    vouchers,
     appliedVoucherCode,
   } = useStore();
 
-  const [fullName, setFullName] = useState("Nguyễn Minh Khôi");
-  const [phone, setPhone] = useState("0909 123 456");
-  const [address, setAddress] = useState("123 Nguyễn Huệ, Quận 1, TP. Hồ Chí Minh");
+  const [fullName, setFullName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [address, setAddress] = useState("");
+  const [note, setNote] = useState("");
   const [inStockPayment, setInStockPayment] = useState<"COD" | "VIETQR">("COD");
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -46,9 +51,27 @@ export default function CheckoutPage() {
     null
   );
 
+  useEffect(() => {
+    if (!userId) return;
+    const supabase = createClient();
+    supabase
+      .from("profiles")
+      .select("full_name, phone")
+      .eq("id", userId)
+      .single()
+      .then(({ data }) => {
+        if (data?.full_name) setFullName((prev) => prev || data.full_name);
+        if (data?.phone) setPhone((prev) => prev || data.phone);
+      });
+  }, [userId]);
+
   const inStockItems = cart.filter((i) => i.variant.status === "IN_STOCK");
   const preOrderItems = cart.filter((i) => i.variant.status === "PRE_ORDER");
   const inStockTotal = inStockItems.reduce(
+    (s, i) => s + i.variant.price * i.quantity,
+    0
+  );
+  const preOrderFullTotal = preOrderItems.reduce(
     (s, i) => s + i.variant.price * i.quantity,
     0
   );
@@ -56,9 +79,25 @@ export default function CheckoutPage() {
     (s, i) => s + calcDeposit30(i.variant.price) * i.quantity,
     0
   );
-  const payToday = inStockTotal + preOrderDeposit;
+  const activeVoucher = vouchers.find((v) => v.code === appliedVoucherCode);
+  const pricing = calculateCartPricing({
+    inStockTotal,
+    preOrderFullTotal,
+    preOrderDepositTotal: preOrderDeposit,
+    voucher: activeVoucher,
+  });
+  const payToday = pricing.payToday;
 
   const handlePlaceOrder = async () => {
+    const cleanPhone = phone.replace(/[\s.-]/g, "");
+    if (
+      fullName.trim().length < 2 ||
+      !/^(0|\+84)\d{8,10}$/.test(cleanPhone) ||
+      address.trim().length < 5
+    ) {
+      setErrorMsg("Vui lòng nhập Họ tên, Số điện thoại Việt Nam hợp lệ (vd: 0909123456) và Địa chỉ chi tiết.");
+      return;
+    }
     setSubmitting(true);
     setErrorMsg(null);
     try {
@@ -70,7 +109,7 @@ export default function CheckoutPage() {
             variantId: c.variant.id,
             quantity: c.quantity,
           })),
-          shippingInfo: { fullName, phone, address },
+          shippingInfo: { fullName, phone: cleanPhone, address, note: note.trim() || undefined },
           inStockPaymentMethod: inStockPayment,
           voucherCode: appliedVoucherCode,
         }),
@@ -140,7 +179,14 @@ export default function CheckoutPage() {
 
             {totalQrToPay > 0 && (
               <div className="mx-auto max-w-xs rounded-2xl border border-cyan-500/30 bg-[#090B10] p-5">
-                <QrCode className="mx-auto h-32 w-32 text-cyan-400" />
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={`https://img.vietqr.io/image/MB-0909123456-compact2.png?amount=${totalQrToPay}&addInfo=${encodeURIComponent(
+                    createdOrders.map((o) => o.orderCode).join(" ")
+                  )}`}
+                  alt="Mã VietQR thanh toán đơn hàng AniMode"
+                  className="mx-auto h-44 w-44 rounded-xl bg-white p-1.5"
+                />
                 <p className="mt-3 text-xs text-slate-300">
                   Quét mã VietQR để thanh toán{" "}
                   <strong className="text-cyan-400 tabular-nums">
@@ -192,24 +238,57 @@ export default function CheckoutPage() {
                   <span className="text-xs text-cyan-400">{userEmail}</span>
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <input
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    placeholder="Họ và tên"
-                    className="rounded-xl border border-white/10 bg-[#090B10] px-3.5 py-2.5 text-xs text-white"
-                  />
-                  <input
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="Số điện thoại"
-                    className="rounded-xl border border-white/10 bg-[#090B10] px-3.5 py-2.5 text-xs text-white"
-                  />
-                  <input
-                    value={address}
-                    onChange={(e) => setAddress(e.target.value)}
-                    placeholder="Địa chỉ chi tiết"
-                    className="sm:col-span-2 rounded-xl border border-white/10 bg-[#090B10] px-3.5 py-2.5 text-xs text-white"
-                  />
+                  <div>
+                    <label htmlFor="checkout-fullname" className="mb-1 block text-[11px] text-slate-400">
+                      Họ và tên *
+                    </label>
+                    <input
+                      id="checkout-fullname"
+                      required
+                      value={fullName}
+                      onChange={(e) => setFullName(e.target.value)}
+                      placeholder="Họ và tên người nhận"
+                      className="w-full rounded-xl border border-white/10 bg-[#090B10] px-3.5 py-2.5 text-xs text-white"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="checkout-phone" className="mb-1 block text-[11px] text-slate-400">
+                      Số điện thoại *
+                    </label>
+                    <input
+                      id="checkout-phone"
+                      required
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      placeholder="0909123456"
+                      className="w-full rounded-xl border border-white/10 bg-[#090B10] px-3.5 py-2.5 text-xs text-white"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label htmlFor="checkout-address" className="mb-1 block text-[11px] text-slate-400">
+                      Địa chỉ nhận hàng *
+                    </label>
+                    <input
+                      id="checkout-address"
+                      required
+                      value={address}
+                      onChange={(e) => setAddress(e.target.value)}
+                      placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/TP"
+                      className="w-full rounded-xl border border-white/10 bg-[#090B10] px-3.5 py-2.5 text-xs text-white"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label htmlFor="checkout-note" className="mb-1 block text-[11px] text-slate-400">
+                      Ghi chú giao hàng (tuỳ chọn)
+                    </label>
+                    <input
+                      id="checkout-note"
+                      value={note}
+                      onChange={(e) => setNote(e.target.value)}
+                      placeholder="Giao giờ hành chính, bọc kỹ chống sốc..."
+                      className="w-full rounded-xl border border-white/10 bg-[#090B10] px-3.5 py-2.5 text-xs text-white"
+                    />
+                  </div>
                 </div>
               </div>
 
@@ -222,7 +301,7 @@ export default function CheckoutPage() {
                   <div className="space-y-2 rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-3.5">
                     <p className="flex items-center gap-1.5 text-xs font-bold text-emerald-400">
                       <Truck className="h-3.5 w-3.5" />
-                      Cho đơn Hàng có sẵn ({formatVND(inStockTotal)}):
+                      Cho đơn Hàng có sẵn ({formatVND(pricing.inStockAfterDiscount)}):
                     </p>
                     <div className="flex gap-3 text-xs">
                       <label className="flex items-center gap-2 cursor-pointer">
@@ -248,7 +327,7 @@ export default function CheckoutPage() {
                 {preOrderItems.length > 0 && (
                   <div className="rounded-xl border border-amber-400/25 bg-amber-400/10 p-3.5 text-xs">
                     <p className="font-bold text-amber-300">
-                      Cho đơn Pre-order — Cọc 30% ({formatVND(preOrderDeposit)}):
+                      Cho đơn Pre-order — Cọc 30% ({formatVND(pricing.preOrderDepositDue)}):
                     </p>
                     <p className="mt-1 text-slate-300">
                       Bắt buộc thanh toán qua <strong>VietQR tự động</strong> để hệ thống xác nhận giữ slot chính hãng.
@@ -292,14 +371,28 @@ export default function CheckoutPage() {
                   ))}
                 </div>
 
-                <div className="border-t border-white/10 pt-3 flex items-baseline justify-between">
-                  <span className="text-sm font-bold text-white">
-                    Tổng thanh toán / cọc
-                  </span>
-                  <span className="font-display text-2xl font-bold text-cyan-400 tabular-nums">
-                    {formatVND(payToday)}
-                  </span>
+                <div className="space-y-2 border-t border-white/10 pt-3 text-xs">
+                  {pricing.totalDiscount > 0 && activeVoucher && (
+                    <div className="flex justify-between text-emerald-400 tabular-nums">
+                      <span>Giảm giá ({activeVoucher.code})</span>
+                      <span>-{formatVND(pricing.totalDiscount)}</span>
+                    </div>
+                  )}
+                  <div className="flex items-baseline justify-between">
+                    <span className="text-sm font-bold text-white">
+                      Tổng thanh toán / cọc
+                    </span>
+                    <span className="font-display text-2xl font-bold text-cyan-400 tabular-nums">
+                      {formatVND(payToday)}
+                    </span>
+                  </div>
                 </div>
+
+                {errorMsg && (
+                  <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-300">
+                    {errorMsg}
+                  </div>
+                )}
 
                 <button
                   type="button"

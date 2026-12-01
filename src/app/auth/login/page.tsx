@@ -21,6 +21,12 @@ export default function LoginPage() {
     if (params.get("mode") === "register") {
       setMode("REGISTER");
     }
+    if (params.get("locked") === "1") {
+      setMessage({
+        type: "error",
+        text: "Tài khoản của bạn đã bị khóa bởi Quản trị viên.",
+      });
+    }
   }, []);
   const [message, setMessage] = useState<{
     type: "error" | "success";
@@ -34,12 +40,26 @@ export default function LoginPage() {
 
     try {
       if (mode === "LOGIN") {
-        const { error } = await supabase.auth.signInWithPassword({
+        const { data, error } = await supabase.auth.signInWithPassword({
           email,
           password,
         });
         if (error) throw error;
-        router.push("/account");
+
+        if (data.user) {
+          const { data: prof } = await supabase
+            .from("profiles")
+            .select("is_locked")
+            .eq("id", data.user.id)
+            .single();
+          if (prof?.is_locked) {
+            await supabase.auth.signOut();
+            throw new Error("Tài khoản của bạn đã bị khóa bởi Quản trị viên.");
+          }
+        }
+        const params = new URLSearchParams(window.location.search);
+        const nextPath = params.get("next");
+        router.push(nextPath && nextPath.startsWith("/") ? nextPath : "/account");
         router.refresh();
       } else {
         const { data, error } = await supabase.auth.signUp({
@@ -71,7 +91,7 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#090B10] px-4">
+    <main className="flex min-h-screen items-center justify-center bg-[#090B10] px-4">
       <div className="w-full max-w-md rounded-3xl border border-white/10 bg-[#121620] p-8 shadow-2xl">
         <Link href="/" className="mb-6 flex items-center justify-center gap-2.5">
           <div className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-xl border border-cyan-400/35 bg-[#090B10] p-1">
@@ -91,7 +111,9 @@ export default function LoginPage() {
           {mode === "LOGIN" ? "Đăng Nhập Thành Viên" : "Đăng Ký Tài Khoản Mới"}
         </h1>
         <p className="mt-1 text-center text-xs text-slate-400">
-          Đăng nhập để đặt mua mô hình & theo dõi công nợ cọc 30%
+          {mode === "LOGIN"
+            ? "Đăng nhập để đặt mua mô hình & theo dõi công nợ cọc 30%"
+            : "Tạo tài khoản AniMode để nhận ưu đãi & đặt cọc Pre-order 30%"}
         </p>
 
         {message && (
@@ -177,6 +199,7 @@ export default function LoginPage() {
                 onClick={() => {
                   setMode("REGISTER");
                   setMessage(null);
+                  window.history.replaceState(null, "", "/auth/login?mode=register");
                 }}
                 className="font-semibold text-cyan-400 hover:underline"
               >
@@ -191,6 +214,7 @@ export default function LoginPage() {
                 onClick={() => {
                   setMode("LOGIN");
                   setMessage(null);
+                  window.history.replaceState(null, "", "/auth/login");
                 }}
                 className="font-semibold text-cyan-400 hover:underline"
               >
@@ -200,6 +224,6 @@ export default function LoginPage() {
           )}
         </div>
       </div>
-    </div>
+    </main>
   );
 }

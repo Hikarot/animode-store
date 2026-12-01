@@ -1,6 +1,7 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
+import Link from "next/link";
 import { Ticket, Check, Copy } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
 import { formatVND } from "@/data/mockProducts";
@@ -20,6 +21,7 @@ export default function VouchersPage() {
     toggleSaveVoucher,
     setAppliedVoucherCode,
   } = useStore();
+  const [copiedCode, setCopiedCode] = useState<string | null>(null);
 
   return (
     <div className="min-h-screen bg-[#090B10]">
@@ -43,6 +45,17 @@ export default function VouchersPage() {
             </p>
           </div>
         </div>
+
+        {copiedCode && (
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-xs text-emerald-300">
+            <span>
+              Đã sao chép & áp dụng mã <strong>{copiedCode}</strong> vào Giỏ hàng!
+            </span>
+            <Link href="/cart" className="font-bold underline hover:text-white">
+              Đi tới Giỏ hàng →
+            </Link>
+          </div>
+        )}
 
         <div className="grid gap-4 md:grid-cols-2">
           {vouchers.map((v) => {
@@ -99,11 +112,12 @@ export default function VouchersPage() {
                     onClick={() => {
                       setAppliedVoucherCode(v.code);
                       navigator.clipboard?.writeText(v.code);
+                      setCopiedCode(v.code);
                     }}
                     className="flex items-center gap-1 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs text-slate-300 hover:bg-white/10"
                   >
                     <Copy className="h-3.5 w-3.5" />
-                    Dùng ngay
+                    {copiedCode === v.code ? "Đã áp dụng" : "Dùng ngay"}
                   </button>
                 </div>
               </div>

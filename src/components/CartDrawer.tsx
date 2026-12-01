@@ -1,6 +1,7 @@
 "use client";
 
-import React from "react";
+import React, { useEffect } from "react";
+import Link from "next/link";
 import { X, Trash2, Plus, Minus, ShieldAlert, ArrowRight, PackageCheck, Clock } from "lucide-react";
 import {
   ProductItem,
@@ -31,10 +32,20 @@ export function CartDrawer({
   onUpdateQty,
   onRemove,
 }: CartDrawerProps) {
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   const inStockItems = items.filter((i) => i.variant.status === "IN_STOCK");
   const preOrderItems = items.filter((i) => i.variant.status === "PRE_ORDER");
+  const soldOutItems = items.filter((i) => i.variant.status === "SOLD_OUT");
 
   const inStockTotal = inStockItems.reduce(
     (sum, i) => sum + i.variant.price * i.quantity,
@@ -100,6 +111,7 @@ export function CartDrawer({
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
+                    aria-label={`Giảm số lượng ${product.name}`}
                     onClick={() => onUpdateQty(variant.id, -1)}
                     className="flex h-6 w-6 items-center justify-center rounded-md border border-white/10 bg-white/5 text-slate-300 hover:bg-white/10"
                   >
@@ -110,13 +122,16 @@ export function CartDrawer({
                   </span>
                   <button
                     type="button"
+                    aria-label={`Tăng số lượng ${product.name}`}
+                    disabled={variant.stock > 0 && quantity >= variant.stock}
                     onClick={() => onUpdateQty(variant.id, 1)}
-                    className="flex h-6 w-6 items-center justify-center rounded-md border border-white/10 bg-white/5 text-slate-300 hover:bg-white/10"
+                    className="flex h-6 w-6 items-center justify-center rounded-md border border-white/10 bg-white/5 text-slate-300 hover:bg-white/10 disabled:opacity-40"
                   >
                     <Plus className="h-3 w-3" />
                   </button>
                   <button
                     type="button"
+                    aria-label={`Xóa ${product.name} khỏi giỏ`}
                     onClick={() => onRemove(variant.id)}
                     className="ml-1 text-slate-500 hover:text-rose-400"
                   >
@@ -132,8 +147,17 @@ export function CartDrawer({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/70 backdrop-blur-sm">
-      <div className="flex h-full w-full max-w-md flex-col border-l border-white/10 bg-[#0D1017] shadow-2xl">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Giỏ hàng AniMode"
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex justify-end bg-black/70 backdrop-blur-sm"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="flex h-full w-full max-w-md flex-col border-l border-white/10 bg-[#0D1017] shadow-2xl"
+      >
         {/* Header */}
         <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
           <div>
@@ -146,6 +170,7 @@ export function CartDrawer({
           </div>
           <button
             type="button"
+            aria-label="Đóng giỏ hàng"
             onClick={onClose}
             className="rounded-lg p-2 text-slate-400 hover:bg-white/5 hover:text-white"
           >
@@ -163,6 +188,25 @@ export function CartDrawer({
             </div>
           ) : (
             <>
+              {soldOutItems.length > 0 && (
+                <div className="space-y-2 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200">
+                  <p className="font-bold text-rose-300">
+                    Sản phẩm đã hết hàng / hết slot:
+                  </p>
+                  {soldOutItems.map(({ product, variant }) => (
+                    <div key={variant.id} className="flex items-center justify-between gap-2">
+                      <span className="truncate">{product.name}</span>
+                      <button
+                        type="button"
+                        onClick={() => onRemove(variant.id)}
+                        className="shrink-0 rounded bg-rose-500/20 px-2 py-0.5 font-semibold text-rose-200 hover:bg-rose-500/30"
+                      >
+                        Xóa
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
               {inStockItems.length > 0 && preOrderItems.length > 0 && (
                 <div className="flex items-start gap-2.5 rounded-xl border border-cyan-500/30 bg-cyan-500/10 p-3 text-xs text-cyan-200">
                   <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-cyan-400" />
@@ -223,21 +267,21 @@ export function CartDrawer({
             </div>
 
             <div className="grid grid-cols-2 gap-2.5">
-              <a
+              <Link
                 href="/cart"
                 onClick={onClose}
                 className="flex items-center justify-center rounded-xl border border-white/15 bg-white/5 py-3 text-xs font-bold text-white transition hover:bg-white/10"
               >
                 Xem Giỏ Hàng
-              </a>
-              <a
+              </Link>
+              <Link
                 href="/checkout"
                 onClick={onClose}
                 className="flex items-center justify-center gap-1.5 rounded-xl bg-cyan-400 py-3 text-xs font-bold text-slate-950 shadow-[0_0_24px_rgba(6,182,212,0.4)] transition hover:bg-cyan-300"
               >
                 <span>Thanh toán</span>
                 <ArrowRight className="h-3.5 w-3.5" />
-              </a>
+              </Link>
             </div>
           </div>
         )}

@@ -1,6 +1,33 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 
+const ALLOWED_ORDER_STATUSES = new Set([
+  "PENDING_PAYMENT",
+  "DEPOSIT_PAID",
+  "PROCESSING",
+  "ARRIVED_NOTIFY",
+  "COMPLETED",
+  "CANCELLED",
+]);
+
+function isSafeUrl(url: string | undefined | null) {
+  if (!url) return true;
+  const trimmed = url.trim().toLowerCase();
+  if (trimmed.startsWith("javascript:") || trimmed.startsWith("data:") || trimmed.startsWith("vbscript:")) {
+    return false;
+  }
+  return trimmed.startsWith("/") || trimmed.startsWith("https://") || trimmed.startsWith("http://");
+}
+
+function toSlug(input: string) {
+  return input
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/(^-|-$)/g, "");
+}
+
 export async function GET() {
   const supabase = await createClient();
   const {
@@ -13,13 +40,20 @@ export async function GET() {
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("role")
+    .select("role, is_locked")
     .eq("id", user.id)
     .single();
 
+  if (profile?.is_locked) {
+    return NextResponse.json(
+      { error: "Tài khoản của bạn đã bị khóa." },
+      { status: 403 }
+    );
+  }
+
   if (profile?.role !== "ADMIN") {
     return NextResponse.json(
-      { error: "Tài khoản chưa có quyền ADMIN.", userId: user.id, email: user.email },
+      { error: "Tài khoản không có quyền truy cập trang Quản trị." },
       { status: 403 }
     );
   }
@@ -36,11 +70,11 @@ export async function GET() {
   ] = await Promise.all([
     supabase
       .from("products")
-      .select("id, name, slug, scale, category_id, categories(name), product_variants(id, status, price, stock_quantity)")
+      .select("id, name, slug, scale, category_id, brand_id, categories(name), brands(name), product_variants(id, status, price, stock_quantity)")
       .order("created_at", { ascending: false }),
     supabase
       .from("orders")
-      .select("id, order_code, order_type, customer_name, customer_phone, total_amount, deposit_amount, remaining_amount, status, created_at")
+      .select("id, order_code, order_type, customer_name, customer_phone, shipping_address, total_amount, deposit_amount, paid_amount, remaining_amount, status, note, created_at, order_items(id, product_name_snapshot, variant_name_snapshot, quantity, unit_price)")
       .order("created_at", { ascending: false }),
     supabase
       .from("profiles")
@@ -52,12 +86,13 @@ export async function GET() {
       .from("reviews")
       .select("id, rating, comment, admin_reply, status, created_at, products(name), profiles(full_name)")
       .order("created_at", { ascending: false }),
-    supabase.from("categories").select("id, name").order("sort_order", { ascending: true }),
-    supabase.from("brands").select("id, name").order("name", { ascending: true }),
+    supabase.from("categories").select("id, name, slug").order("sort_order", { ascending: true }),
+    supabase.from("brands").select("id, name, slug").order("name", { ascending: true }),
   ]);
 
   return NextResponse.json({
     ok: true,
+    currentUserId: user.id,
     products: products ?? [],
     orders: orders ?? [],
     profiles: profiles ?? [],
@@ -81,29 +116,107 @@ export async function PATCH(request: Request) {
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("role")
+    .select("role, is_locked")
     .eq("id", user.id)
     .single();
 
-  if (profile?.role !== "ADMIN") {
+  if (profile?.is_locked || profile?.role !== "ADMIN") {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
   const body = await request.json();
 
   if (body.action === "UPDATE_ORDER_STATUS") {
+    const nextStatus = String(body.status ?? "");
+    if (!ALLOWED_ORDER_STATUSES.has(nextStatus)) {
+      return NextResponse.json({ error: "Trạng thái đơn hàng không hợp lệ." }, { status: 400 });
+    }
+
+    const { data: existingOrder, error: fetchErr } = await supabase
+      .from("orders")
+      .select("id, order_type, status, total_amount, deposit_amount, paid_amount, remaining_amount")
+      .eq("id", body.orderId)
+      .single();
+
+    if (fetchErr || !existingOrder) {
+      return NextResponse.json({ error: "Không tìm thấy đơn hàng." }, { status: 404 });
+    }
+
+    if (existingOrder.status === "COMPLETED" || existingOrder.status === "CANCELLED") {
+      return NextResponse.json(
+        { error: "Không thể thay đổi trạng thái đơn đã Hoàn tất hoặc Đã hủy." },
+        { status: 400 }
+      );
+    }
+
+    const updatePayload: Record<string, unknown> = {
+      status: nextStatus,
+      updated_at: new Date().toISOString(),
+    };
+
+    if (nextStatus === "DEPOSIT_PAID") {
+      updatePayload.paid_amount = existingOrder.deposit_amount;
+      updatePayload.remaining_amount = Math.max(
+        0,
+        existingOrder.total_amount - existingOrder.deposit_amount
+      );
+    } else if (nextStatus === "COMPLETED") {
+      updatePayload.paid_amount = existingOrder.total_amount;
+      updatePayload.remaining_amount = 0;
+    }
+
     const { error } = await supabase
       .from("orders")
-      .update({ status: body.status, updated_at: new Date().toISOString() })
+      .update(updatePayload)
       .eq("id", body.orderId);
     if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+
+    if (nextStatus === "CANCELLED") {
+      const { data: orderItems } = await supabase
+        .from("order_items")
+        .select("variant_id, quantity")
+        .eq("order_id", existingOrder.id);
+
+      for (const item of orderItems ?? []) {
+        if (!item.variant_id) continue;
+        const { data: vRow } = await supabase
+          .from("product_variants")
+          .select("id, stock_quantity, status")
+          .eq("id", item.variant_id)
+          .single();
+        if (vRow) {
+          const restoredStock = (vRow.stock_quantity ?? 0) + (item.quantity ?? 0);
+          await supabase
+            .from("product_variants")
+            .update({
+              stock_quantity: restoredStock,
+              ...(vRow.status === "SOLD_OUT" && restoredStock > 0
+                ? {
+                    status:
+                      existingOrder.order_type === "PRE_ORDER"
+                        ? "PRE_ORDER"
+                        : "IN_STOCK",
+                  }
+                : {}),
+            })
+            .eq("id", vRow.id);
+        }
+      }
+    }
+
     return NextResponse.json({ ok: true });
   }
 
   if (body.action === "TOGGLE_USER_LOCK") {
+    if (body.targetUserId === user.id) {
+      return NextResponse.json(
+        { error: "Không thể tự khóa tài khoản Admin đang đăng nhập." },
+        { status: 400 }
+      );
+    }
     const { error } = await supabase
       .from("profiles")
-      .update({ is_locked: body.isLocked })
+      .update({ is_locked: Boolean(body.isLocked) })
       .eq("id", body.targetUserId);
     if (error) return NextResponse.json({ error: error.message }, { status: 400 });
     return NextResponse.json({ ok: true });
@@ -111,12 +224,21 @@ export async function PATCH(request: Request) {
 
   if (body.action === "CREATE_PRODUCT") {
     const { name, slug, scale, categoryId, brandId, status, price, stock } = body;
+    const numPrice = Number(price);
+    const numStock = Number(stock);
+    if (!String(name ?? "").trim() || !Number.isFinite(numPrice) || numPrice < 0 || !Number.isInteger(numStock) || numStock < 0) {
+      return NextResponse.json({ error: "Thông tin sản phẩm, giá hoặc tồn kho không hợp lệ." }, { status: 400 });
+    }
+    if (!["IN_STOCK", "PRE_ORDER", "SOLD_OUT"].includes(String(status))) {
+      return NextResponse.json({ error: "Trạng thái sản phẩm không hợp lệ." }, { status: 400 });
+    }
+
     const { data: prod, error: prodErr } = await supabase
       .from("products")
       .insert({
-        name,
-        slug,
-        scale,
+        name: String(name).trim(),
+        slug: String(slug || toSlug(String(name))).trim(),
+        scale: String(scale || "1/7").trim(),
         category_id: categoryId || null,
         brand_id: brandId || null,
         condition: "MISB",
@@ -135,20 +257,78 @@ export async function PATCH(request: Request) {
       sku,
       variant_name: "Standard Edition",
       status,
-      price: Number(price),
+      price: numPrice,
       deposit_type: "PERCENT",
       deposit_value: 30,
-      stock_quantity: Number(stock),
+      stock_quantity: numStock,
     });
 
     if (varErr) {
+      await supabase.from("products").delete().eq("id", prod.id);
       return NextResponse.json({ error: varErr.message }, { status: 400 });
     }
     return NextResponse.json({ ok: true, productId: prod.id });
   }
 
+  if (body.action === "UPDATE_PRODUCT") {
+    const { productId, variantId, name, scale, categoryId, brandId, status, price, stock } = body;
+    const numPrice = Number(price);
+    const numStock = Number(stock);
+    if (!productId || !String(name ?? "").trim() || !Number.isFinite(numPrice) || numPrice < 0 || !Number.isInteger(numStock) || numStock < 0) {
+      return NextResponse.json({ error: "Dữ liệu cập nhật sản phẩm không hợp lệ." }, { status: 400 });
+    }
+
+    const { error: prodErr } = await supabase
+      .from("products")
+      .update({
+        name: String(name).trim(),
+        scale: String(scale || "1/7").trim(),
+        ...(categoryId !== undefined ? { category_id: categoryId || null } : {}),
+        ...(brandId !== undefined ? { brand_id: brandId || null } : {}),
+      })
+      .eq("id", productId);
+
+    if (prodErr) return NextResponse.json({ error: prodErr.message }, { status: 400 });
+
+    if (variantId) {
+      const { error: varErr } = await supabase
+        .from("product_variants")
+        .update({
+          status,
+          price: numPrice,
+          stock_quantity: numStock,
+        })
+        .eq("id", variantId);
+      if (varErr) return NextResponse.json({ error: varErr.message }, { status: 400 });
+    }
+    return NextResponse.json({ ok: true });
+  }
+
+  if (body.action === "DELETE_PRODUCT") {
+    const { error } = await supabase.from("products").delete().eq("id", body.productId);
+    if (error) {
+      if (error.code === "23503") {
+        const { error: softErr } = await supabase
+          .from("products")
+          .update({ is_active: false })
+          .eq("id", body.productId);
+        if (!softErr) {
+          return NextResponse.json({
+            ok: true,
+            note: "Sản phẩm đã có đơn hàng nên được ẩn khỏi cửa hàng thay vì xóa cứng.",
+          });
+        }
+      }
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
+    return NextResponse.json({ ok: true });
+  }
+
   if (body.action === "SAVE_PRODUCT_IMAGE") {
     const { productId, imageUrl } = body;
+    if (!isSafeUrl(imageUrl)) {
+      return NextResponse.json({ error: "URL ảnh không hợp lệ." }, { status: 400 });
+    }
     await supabase
       .from("product_images")
       .update({ is_primary: false })
@@ -163,15 +343,93 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ ok: true });
   }
 
+  if (body.action === "CREATE_CATEGORY") {
+    const name = String(body.name ?? "").trim();
+    if (!name) return NextResponse.json({ error: "Tên danh mục không được trống." }, { status: 400 });
+    const { error } = await supabase.from("categories").insert({
+      name,
+      slug: `${toSlug(name)}-${Date.now().toString().slice(-4)}`,
+    });
+    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+    return NextResponse.json({ ok: true });
+  }
+
+  if (body.action === "UPDATE_CATEGORY") {
+    const name = String(body.name ?? "").trim();
+    if (!name) return NextResponse.json({ error: "Tên danh mục không được trống." }, { status: 400 });
+    const { error } = await supabase.from("categories").update({ name }).eq("id", body.id);
+    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+    return NextResponse.json({ ok: true });
+  }
+
+  if (body.action === "DELETE_CATEGORY") {
+    const { error } = await supabase.from("categories").delete().eq("id", body.id);
+    if (error) {
+      return NextResponse.json(
+        {
+          error:
+            error.code === "23503"
+              ? "Không thể xóa danh mục đang có sản phẩm thuộc về nó."
+              : error.message,
+        },
+        { status: 400 }
+      );
+    }
+    return NextResponse.json({ ok: true });
+  }
+
+  if (body.action === "CREATE_BRAND") {
+    const name = String(body.name ?? "").trim();
+    if (!name) return NextResponse.json({ error: "Tên hãng không được trống." }, { status: 400 });
+    const { error } = await supabase.from("brands").insert({
+      name,
+      slug: `${toSlug(name)}-${Date.now().toString().slice(-4)}`,
+    });
+    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+    return NextResponse.json({ ok: true });
+  }
+
+  if (body.action === "UPDATE_BRAND") {
+    const name = String(body.name ?? "").trim();
+    if (!name) return NextResponse.json({ error: "Tên hãng không được trống." }, { status: 400 });
+    const { error } = await supabase.from("brands").update({ name }).eq("id", body.id);
+    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+    return NextResponse.json({ ok: true });
+  }
+
+  if (body.action === "DELETE_BRAND") {
+    const { error } = await supabase.from("brands").delete().eq("id", body.id);
+    if (error) {
+      return NextResponse.json(
+        {
+          error:
+            error.code === "23503"
+              ? "Không thể xóa hãng đang có sản phẩm thuộc về nó."
+              : error.message,
+        },
+        { status: 400 }
+      );
+    }
+    return NextResponse.json({ ok: true });
+  }
+
   if (body.action === "CREATE_VOUCHER") {
     const { code, title, discountType, discountValue, minOrder, applicableType } = body;
+    const cleanCode = String(code ?? "").toUpperCase().trim();
+    const numVal = Number(discountValue);
+    const numMin = Number(minOrder) || 0;
+    if (!cleanCode || !String(title ?? "").trim() || !Number.isFinite(numVal) || numVal <= 0 || numMin < 0) {
+      return NextResponse.json({ error: "Thông tin Voucher không hợp lệ." }, { status: 400 });
+    }
     const { error } = await supabase.from("vouchers").insert({
-      code: String(code).toUpperCase().trim(),
-      title,
-      discount_type: discountType,
-      discount_value: Number(discountValue),
-      min_order_amount: Number(minOrder) || 0,
-      applicable_type: applicableType || "ALL",
+      code: cleanCode,
+      title: String(title).trim(),
+      discount_type: discountType === "PERCENT" ? "PERCENT" : "FIXED",
+      discount_value: numVal,
+      min_order_amount: numMin,
+      applicable_type: ["ALL", "IN_STOCK", "PRE_ORDER"].includes(String(applicableType))
+        ? applicableType
+        : "ALL",
       expires_at: new Date(Date.now() + 60 * 86400 * 1000).toISOString(),
       is_active: true,
     });
@@ -179,11 +437,32 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ ok: true });
   }
 
+  if (body.action === "UPDATE_VOUCHER") {
+    const { voucherId, title, discountValue, minOrder, isActive } = body;
+    const updateData: Record<string, unknown> = {};
+    if (title !== undefined) updateData.title = String(title).trim();
+    if (discountValue !== undefined) updateData.discount_value = Math.max(1, Number(discountValue));
+    if (minOrder !== undefined) updateData.min_order_amount = Math.max(0, Number(minOrder));
+    if (isActive !== undefined) updateData.is_active = Boolean(isActive);
+
+    const { error } = await supabase.from("vouchers").update(updateData).eq("id", voucherId);
+    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+    return NextResponse.json({ ok: true });
+  }
+
+  if (body.action === "DELETE_VOUCHER") {
+    const { error } = await supabase.from("vouchers").delete().eq("id", body.voucherId);
+    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+    return NextResponse.json({ ok: true });
+  }
+
   if (body.action === "REPLY_REVIEW") {
+    const reply = String(body.reply ?? "").trim();
+    if (!reply) return NextResponse.json({ error: "Nội dung trả lời không được trống." }, { status: 400 });
     const { error } = await supabase
       .from("reviews")
       .update({
-        admin_reply: body.reply,
+        admin_reply: reply,
         admin_replied_at: new Date().toISOString(),
       })
       .eq("id", body.reviewId);
@@ -194,16 +473,28 @@ export async function PATCH(request: Request) {
   if (body.action === "TOGGLE_REVIEW_STATUS") {
     const { error } = await supabase
       .from("reviews")
-      .update({ status: body.status })
+      .update({ status: body.status === "HIDDEN" ? "HIDDEN" : "PUBLISHED" })
       .eq("id", body.reviewId);
+    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+    return NextResponse.json({ ok: true });
+  }
+
+  if (body.action === "DELETE_REVIEW") {
+    const { error } = await supabase.from("reviews").delete().eq("id", body.reviewId);
     if (error) return NextResponse.json({ error: error.message }, { status: 400 });
     return NextResponse.json({ ok: true });
   }
 
   if (body.action === "CREATE_BANNER") {
     const { title, subtitle, imageUrl, linkUrl, position } = body;
+    if (!String(title ?? "").trim()) {
+      return NextResponse.json({ error: "Tiêu đề banner không được trống." }, { status: 400 });
+    }
+    if (!isSafeUrl(imageUrl) || !isSafeUrl(linkUrl)) {
+      return NextResponse.json({ error: "URL banner không hợp lệ." }, { status: 400 });
+    }
     const { error } = await supabase.from("banners").insert({
-      title,
+      title: String(title).trim(),
       subtitle: subtitle || null,
       image_url: imageUrl || "/images/products/gojo-shibuya.jpg",
       link_url: linkUrl || "/products",
@@ -215,11 +506,36 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ ok: true });
   }
 
+  if (body.action === "UPDATE_BANNER") {
+    const { bannerId, title, subtitle, imageUrl, linkUrl, position } = body;
+    if (!isSafeUrl(linkUrl) || !isSafeUrl(imageUrl)) {
+      return NextResponse.json({ error: "URL banner không hợp lệ." }, { status: 400 });
+    }
+    const { error } = await supabase
+      .from("banners")
+      .update({
+        title: String(title).trim(),
+        subtitle: subtitle || null,
+        ...(imageUrl ? { image_url: imageUrl } : {}),
+        ...(position ? { position } : {}),
+        link_url: linkUrl || "/products",
+      })
+      .eq("id", bannerId);
+    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+    return NextResponse.json({ ok: true });
+  }
+
   if (body.action === "TOGGLE_BANNER") {
     const { error } = await supabase
       .from("banners")
-      .update({ is_active: body.isActive })
+      .update({ is_active: Boolean(body.isActive) })
       .eq("id", body.bannerId);
+    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+    return NextResponse.json({ ok: true });
+  }
+
+  if (body.action === "DELETE_BANNER") {
+    const { error } = await supabase.from("banners").delete().eq("id", body.bannerId);
     if (error) return NextResponse.json({ error: error.message }, { status: 400 });
     return NextResponse.json({ ok: true });
   }

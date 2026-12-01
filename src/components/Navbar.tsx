@@ -1,7 +1,8 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Search,
   ShoppingBag,
@@ -10,6 +11,8 @@ import {
   User,
   LayoutDashboard,
   LogIn,
+  Menu,
+  X,
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
 
@@ -25,11 +28,31 @@ export function Navbar({
   cartCount,
   wishlistCount,
   onOpenCart,
-  searchQuery = "",
+  searchQuery,
   onSearchChange,
 }: NavbarProps) {
+  const router = useRouter();
   const { isLoggedIn, userEmail, userRole } = useStore();
   const displayName = userEmail ? userEmail.split("@")[0] : "Tài khoản";
+  const [localSearch, setLocalSearch] = useState("");
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const effectiveQuery = onSearchChange ? (searchQuery ?? "") : localSearch;
+  const handleInputChange = (val: string) => {
+    if (onSearchChange) {
+      onSearchChange(val);
+    } else {
+      setLocalSearch(val);
+    }
+  };
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = effectiveQuery.trim();
+    if (!onSearchChange || window.location.pathname !== "/products") {
+      router.push(q ? `/products?q=${encodeURIComponent(q)}` : "/products");
+      setMobileMenuOpen(false);
+    }
+  };
 
   return (
     <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-[#090B10]/85 backdrop-blur-xl">
@@ -61,16 +84,16 @@ export function Navbar({
         </Link>
 
         {/* Search Bar */}
-        <div className="relative hidden max-w-md flex-1 md:block">
+        <form onSubmit={handleSearchSubmit} className="relative hidden max-w-md flex-1 md:block">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
             type="text"
-            value={searchQuery}
-            onChange={(e) => onSearchChange?.(e.target.value)}
+            value={effectiveQuery}
+            onChange={(e) => handleInputChange(e.target.value)}
             placeholder="Tìm Gojo, Gundam MGEX, Resin 1/4, Good Smile..."
             className="w-full rounded-xl border border-white/10 bg-[#121620] py-2 pl-10 pr-4 text-sm text-slate-100 placeholder:text-slate-500 focus:border-cyan-500/60 focus:outline-none focus:ring-2 focus:ring-cyan-500/20"
           />
-        </div>
+        </form>
 
         {/* Navigation Actions */}
         <nav className="flex items-center gap-1.5 sm:gap-2">
@@ -153,8 +176,82 @@ export function Navbar({
               </Link>
             </div>
           )}
+
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen((o) => !o)}
+            aria-label={mobileMenuOpen ? "Đóng menu" : "Mở menu"}
+            className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-[#121620] text-slate-200 md:hidden"
+          >
+            {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+          </button>
         </nav>
       </div>
+
+      {/* Mobile Drawer */}
+      {mobileMenuOpen && (
+        <div className="border-t border-white/[0.08] bg-[#0D1017] px-4 py-4 space-y-3 md:hidden">
+          <form onSubmit={handleSearchSubmit} className="relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              value={effectiveQuery}
+              onChange={(e) => handleInputChange(e.target.value)}
+              placeholder="Tìm mô hình..."
+              className="w-full rounded-xl border border-white/10 bg-[#121620] py-2 pl-9 pr-3 text-xs text-slate-100 placeholder:text-slate-500"
+            />
+          </form>
+          <div className="grid grid-cols-2 gap-2 text-xs font-semibold">
+            <Link
+              href="/products"
+              onClick={() => setMobileMenuOpen(false)}
+              className="rounded-xl border border-white/10 bg-[#121620] px-3 py-2.5 text-slate-200"
+            >
+              Sản phẩm
+            </Link>
+            <Link
+              href="/vouchers"
+              onClick={() => setMobileMenuOpen(false)}
+              className="rounded-xl border border-white/10 bg-[#121620] px-3 py-2.5 text-cyan-300"
+            >
+              Kho Voucher
+            </Link>
+            <Link
+              href="/wishlist"
+              onClick={() => setMobileMenuOpen(false)}
+              className="rounded-xl border border-white/10 bg-[#121620] px-3 py-2.5 text-slate-200"
+            >
+              Yêu thích ({wishlistCount})
+            </Link>
+            {isLoggedIn ? (
+              <Link
+                href="/account"
+                onClick={() => setMobileMenuOpen(false)}
+                className="rounded-xl border border-white/10 bg-[#121620] px-3 py-2.5 text-slate-200"
+              >
+                Tài khoản
+              </Link>
+            ) : (
+              <Link
+                href="/auth/login?mode=register"
+                onClick={() => setMobileMenuOpen(false)}
+                className="rounded-xl bg-cyan-400 px-3 py-2.5 text-center font-bold text-slate-950"
+              >
+                Đăng ký
+              </Link>
+            )}
+            {userRole === "ADMIN" && (
+              <Link
+                href="/admin"
+                onClick={() => setMobileMenuOpen(false)}
+                className="col-span-2 rounded-xl border border-purple-500/30 bg-purple-500/10 px-3 py-2.5 text-center text-purple-300"
+              >
+                Trang Quản Trị (Admin)
+              </Link>
+            )}
+          </div>
+        </div>
+      )}
     </header>
   );
 }

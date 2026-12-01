@@ -12,8 +12,9 @@ import {
   Clock,
   ShieldAlert,
 } from "lucide-react";
-import { useStore, MOCK_VOUCHERS } from "@/context/StoreContext";
+import { useStore } from "@/context/StoreContext";
 import { calcDeposit30, formatVND } from "@/data/mockProducts";
+import { calculateCartPricing } from "@/lib/pricing";
 import { Navbar } from "@/components/Navbar";
 import { CartDrawer } from "@/components/CartDrawer";
 import { FigureVisual } from "@/components/FigureVisual";
@@ -26,14 +27,17 @@ export default function CartPage() {
     updateCartQty,
     removeFromCart,
     wishlist,
+    vouchers,
     appliedVoucherCode,
     setAppliedVoucherCode,
   } = useStore();
 
   const [voucherInput, setVoucherInput] = useState(appliedVoucherCode ?? "");
+  const [voucherFeedback, setVoucherFeedback] = useState<string | null>(null);
 
   const inStockItems = cart.filter((i) => i.variant.status === "IN_STOCK");
   const preOrderItems = cart.filter((i) => i.variant.status === "PRE_ORDER");
+  const soldOutItems = cart.filter((i) => i.variant.status === "SOLD_OUT");
 
   const inStockTotal = inStockItems.reduce(
     (sum, i) => sum + i.variant.price * i.quantity,
@@ -48,16 +52,17 @@ export default function CartPage() {
     0
   );
 
-  const activeVoucher = MOCK_VOUCHERS.find(
+  const activeVoucher = vouchers.find(
     (v) => v.code === appliedVoucherCode
   );
-  const discountAmount = activeVoucher
-    ? activeVoucher.discountType === "FIXED"
-      ? activeVoucher.discountValue
-      : Math.min(350000, Math.round((inStockTotal * activeVoucher.discountValue) / 100))
-    : 0;
-
-  const payToday = Math.max(0, inStockTotal + preOrderDepositTotal - discountAmount);
+  const pricing = calculateCartPricing({
+    inStockTotal,
+    preOrderFullTotal,
+    preOrderDepositTotal,
+    voucher: activeVoucher,
+  });
+  const discountAmount = pricing.totalDiscount;
+  const payToday = pricing.payToday;
 
   return (
     <div className="min-h-screen bg-[#090B10]">
@@ -89,6 +94,25 @@ export default function CartPage() {
           <div className="mt-8 grid gap-8 lg:grid-cols-12">
             {/* Cart Groups */}
             <div className="space-y-6 lg:col-span-8">
+              {soldOutItems.length > 0 && (
+                <div className="space-y-2 rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 text-xs text-rose-200">
+                  <p className="font-bold text-rose-300">
+                    Sản phẩm đã hết hàng / hết slot (vui lòng xóa khỏi giỏ):
+                  </p>
+                  {soldOutItems.map(({ product, variant }) => (
+                    <div key={variant.id} className="flex items-center justify-between gap-2">
+                      <span>{product.name} ({variant.name})</span>
+                      <button
+                        type="button"
+                        onClick={() => removeFromCart(variant.id)}
+                        className="rounded-lg bg-rose-500/20 px-2.5 py-1 font-semibold text-rose-200 hover:bg-rose-500/30"
+                      >
+                        Xóa
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
               {inStockItems.length > 0 && preOrderItems.length > 0 && (
                 <div className="flex items-start gap-3 rounded-2xl border border-cyan-500/30 bg-cyan-500/10 p-4 text-xs text-cyan-200">
                   <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-cyan-400" />
@@ -162,6 +186,7 @@ export default function CartPage() {
                             <div className="flex items-center gap-2">
                               <button
                                 type="button"
+                                aria-label={`Giảm số lượng ${product.name}`}
                                 onClick={() => updateCartQty(variant.id, -1)}
                                 className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-white/5 hover:bg-white/10"
                               >
@@ -172,14 +197,17 @@ export default function CartPage() {
                               </span>
                               <button
                                 type="button"
+                                aria-label={`Tăng số lượng ${product.name}`}
+                                disabled={variant.stock > 0 && quantity >= variant.stock}
                                 onClick={() => updateCartQty(variant.id, 1)}
-                                className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-white/5 hover:bg-white/10"
+                                className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-white/5 hover:bg-white/10 disabled:opacity-40"
                               >
                                 <Plus className="h-3.5 w-3.5" />
                               </button>
                             </div>
                             <button
                               type="button"
+                              aria-label={`Xóa ${product.name}`}
                               onClick={() => removeFromCart(variant.id)}
                               className="text-slate-500 hover:text-rose-400"
                             >
@@ -209,13 +237,32 @@ export default function CartPage() {
                   />
                   <button
                     type="button"
-                    onClick={() => setAppliedVoucherCode(voucherInput || null)}
+                    onClick={() => {
+                      const code = voucherInput.trim().toUpperCase();
+                      if (!code) {
+                        setAppliedVoucherCode(null);
+                        setVoucherFeedback(null);
+                        return;
+                      }
+                      const found = vouchers.find((v) => v.code === code);
+                      if (!found) {
+                        setVoucherFeedback(`Mã "${code}" không tồn tại hoặc đã hết hạn.`);
+                        return;
+                      }
+                      setVoucherFeedback(null);
+                      setAppliedVoucherCode(code);
+                    }}
                     className="rounded-xl bg-cyan-500/20 px-4 py-2 text-xs font-bold text-cyan-300 hover:bg-cyan-500/30"
                   >
                     Áp dụng
                   </button>
                 </div>
-                {activeVoucher && (
+                {(voucherFeedback || pricing.voucherError) && (
+                  <p className="text-[11px] text-rose-400">
+                    {voucherFeedback ?? pricing.voucherError}
+                  </p>
+                )}
+                {activeVoucher && !pricing.voucherError && (
                   <div className="flex items-center justify-between rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-300">
                     <span className="flex items-center gap-1.5">
                       <Ticket className="h-3.5 w-3.5" />
@@ -251,7 +298,7 @@ export default function CartPage() {
                   )}
                   <div className="flex justify-between text-slate-500 tabular-nums">
                     <span>Còn lại khi Pre-order về (70%)</span>
-                    <span>{formatVND(preOrderFullTotal - preOrderDepositTotal)}</span>
+                    <span>{formatVND(pricing.preOrderRemaining)}</span>
                   </div>
                   <div className="flex items-baseline justify-between border-t border-white/10 pt-3">
                     <span className="text-sm font-bold text-white">
