@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowRight, Loader2 } from "lucide-react";
@@ -15,6 +15,13 @@ export default function LoginPage() {
   const [fullName, setFullName] = useState("");
   const [mode, setMode] = useState<"LOGIN" | "REGISTER">("LOGIN");
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("mode") === "register") {
+      setMode("REGISTER");
+    }
+  }, []);
   const [message, setMessage] = useState<{
     type: "error" | "success";
     text: string;

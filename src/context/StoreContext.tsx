@@ -92,6 +92,7 @@ interface StoreContextType {
   isLoggedIn: boolean;
   userEmail: string;
   userId: string | null;
+  userRole: "CUSTOMER" | "ADMIN";
   logout: () => Promise<void>;
 }
 
@@ -116,6 +117,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
   const [userId, setUserId] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string>("");
+  const [userRole, setUserRole] = useState<"CUSTOMER" | "ADMIN">("CUSTOMER");
 
   // Hydrate cart & wishlist from localStorage on mount
   useEffect(() => {
@@ -210,9 +212,22 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return () => subscription.unsubscribe();
   }, [supabase]);
 
-  // 5. Sync wishlists & saved vouchers from Supabase when logged in
+  // 5. Sync profile role, wishlists & saved vouchers from Supabase when logged in
   useEffect(() => {
-    if (!userId) return;
+    if (!userId) {
+      setUserRole("CUSTOMER");
+      return;
+    }
+
+    supabase
+      .from("profiles")
+      .select("role")
+      .eq("id", userId)
+      .single()
+      .then(({ data }) => {
+        if (data?.role === "ADMIN") setUserRole("ADMIN");
+        else setUserRole("CUSTOMER");
+      });
 
     supabase
       .from("wishlists")
@@ -355,6 +370,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         isLoggedIn: Boolean(userId),
         userEmail,
         userId,
+        userRole,
         logout,
       }}
     >

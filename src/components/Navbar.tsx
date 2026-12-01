@@ -9,7 +9,9 @@ import {
   Ticket,
   User,
   LayoutDashboard,
+  LogIn,
 } from "lucide-react";
+import { useStore } from "@/context/StoreContext";
 
 interface NavbarProps {
   cartCount: number;
@@ -26,6 +28,9 @@ export function Navbar({
   searchQuery = "",
   onSearchChange,
 }: NavbarProps) {
+  const { isLoggedIn, userEmail, userRole } = useStore();
+  const displayName = userEmail ? userEmail.split("@")[0] : "Tài khoản";
+
   return (
     <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-[#090B10]/85 backdrop-blur-xl">
       {/* Top Announcement Strip */}
@@ -75,13 +80,16 @@ export function Navbar({
           >
             Sản phẩm
           </Link>
-          <Link
-            href="/admin"
-            className="hidden items-center gap-1 rounded-lg border border-purple-500/30 bg-purple-500/10 px-2.5 py-1.5 text-xs font-semibold text-purple-300 transition hover:bg-purple-500/20 xl:flex"
-          >
-            <LayoutDashboard className="h-3.5 w-3.5" />
-            <span>Admin</span>
-          </Link>
+
+          {userRole === "ADMIN" && (
+            <Link
+              href="/admin"
+              className="hidden items-center gap-1 rounded-lg border border-purple-500/30 bg-purple-500/10 px-2.5 py-1.5 text-xs font-semibold text-purple-300 transition hover:bg-purple-500/20 xl:flex"
+            >
+              <LayoutDashboard className="h-3.5 w-3.5" />
+              <span>Quản trị</span>
+            </Link>
+          )}
 
           <Link
             href="/vouchers"
@@ -117,13 +125,34 @@ export function Navbar({
             </span>
           </button>
 
-          <Link
-            href="/account"
-            title="Tài khoản"
-            className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-[#121620] text-slate-200 transition hover:border-cyan-500/40 hover:text-white"
-          >
-            <User className="h-4 w-4" />
-          </Link>
+          {isLoggedIn ? (
+            <Link
+              href="/account"
+              title="Tài khoản của bạn"
+              className="flex items-center gap-2 rounded-xl border border-white/15 bg-[#121620] px-3 py-2 text-xs font-semibold text-slate-100 transition hover:border-cyan-500/40 hover:text-cyan-300"
+            >
+              <User className="h-4 w-4 text-cyan-400" />
+              <span className="hidden max-w-[90px] truncate sm:inline">
+                {displayName}
+              </span>
+            </Link>
+          ) : (
+            <div className="flex items-center gap-1.5">
+              <Link
+                href="/auth/login"
+                className="flex items-center gap-1.5 rounded-xl border border-white/15 bg-[#121620] px-3 py-2 text-xs font-semibold text-slate-200 transition hover:border-cyan-500/40 hover:text-white"
+              >
+                <LogIn className="h-3.5 w-3.5 text-cyan-400 sm:hidden" />
+                <span>Đăng nhập</span>
+              </Link>
+              <Link
+                href="/auth/login?mode=register"
+                className="hidden rounded-xl bg-cyan-400 px-3.5 py-2 text-xs font-bold text-slate-950 transition hover:bg-cyan-300 sm:inline-flex"
+              >
+                Đăng ký
+              </Link>
+            </div>
+          )}
         </nav>
       </div>
     </header>
