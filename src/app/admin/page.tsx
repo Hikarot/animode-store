@@ -104,6 +104,13 @@ export default function AdminDashboardPage() {
   const [newVoucherTitle, setNewVoucherTitle] = useState("");
   const [newVoucherValue, setNewVoucherValue] = useState("100000");
 
+  // Quick Add Banner & Review Reply states
+  const [showAddBanner, setShowAddBanner] = useState(false);
+  const [newBannerTitle, setNewBannerTitle] = useState("");
+  const [newBannerSub, setNewBannerSub] = useState("");
+  const [newBannerLink, setNewBannerLink] = useState("/products");
+  const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
+
   const loadAdminData = useCallback(async () => {
     setLoading(true);
     try {
@@ -629,13 +636,100 @@ export default function AdminDashboardPage() {
 
             {activeTab === "BANNERS" && (
               <div className="space-y-4">
-                <h1 className="font-display text-2xl font-bold text-white">
-                  Quản Lý Banner ({data.banners.length})
-                </h1>
-                <div className="rounded-2xl border border-white/10 bg-[#121620] p-5 text-xs text-slate-400">
-                  {data.banners.length === 0
-                    ? "Chưa có banner tùy chỉnh trong DB (đang dùng Hero Banner mặc định)."
-                    : data.banners.map((b) => <p key={b.id}>{b.title}</p>)}
+                <div className="flex items-center justify-between">
+                  <h1 className="font-display text-2xl font-bold text-white">
+                    Quản Lý Banner ({data.banners.length})
+                  </h1>
+                  <button
+                    type="button"
+                    onClick={() => setShowAddBanner(!showAddBanner)}
+                    className="flex items-center gap-1.5 rounded-xl bg-cyan-400 px-4 py-2 text-xs font-bold text-slate-950"
+                  >
+                    <Plus className="h-4 w-4" />
+                    Thêm Banner
+                  </button>
+                </div>
+
+                {showAddBanner && (
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      await sendPatch({
+                        action: "CREATE_BANNER",
+                        title: newBannerTitle,
+                        subtitle: newBannerSub,
+                        linkUrl: newBannerLink,
+                        position: "PROMO_STRIP",
+                      });
+                      setNewBannerTitle("");
+                      setNewBannerSub("");
+                      setShowAddBanner(false);
+                    }}
+                    className="grid gap-3 rounded-2xl border border-cyan-500/30 bg-[#121620] p-5 sm:grid-cols-3"
+                  >
+                    <input
+                      required
+                      value={newBannerTitle}
+                      onChange={(e) => setNewBannerTitle(e.target.value)}
+                      placeholder="Tiêu đề banner"
+                      className="rounded-xl border border-white/10 bg-[#090B10] px-3 py-2 text-xs text-white"
+                    />
+                    <input
+                      value={newBannerSub}
+                      onChange={(e) => setNewBannerSub(e.target.value)}
+                      placeholder="Mô tả phụ / Khuyến mãi"
+                      className="rounded-xl border border-white/10 bg-[#090B10] px-3 py-2 text-xs text-white"
+                    />
+                    <input
+                      value={newBannerLink}
+                      onChange={(e) => setNewBannerLink(e.target.value)}
+                      placeholder="Link đích (vd: /vouchers)"
+                      className="rounded-xl border border-white/10 bg-[#090B10] px-3 py-2 text-xs text-white"
+                    />
+                    <button
+                      type="submit"
+                      className="sm:col-span-3 rounded-xl bg-cyan-400 py-2.5 text-xs font-bold text-slate-950"
+                    >
+                      Lưu Banner lên Supabase
+                    </button>
+                  </form>
+                )}
+
+                <div className="rounded-2xl border border-white/10 bg-[#121620] p-5 space-y-3 text-xs">
+                  {data.banners.length === 0 ? (
+                    <p className="text-slate-400">
+                      Chưa có banner tùy chỉnh trong DB (hãy chạy seed_45_products.sql hoặc bấm Thêm Banner).
+                    </p>
+                  ) : (
+                    data.banners.map((b) => (
+                      <div
+                        key={b.id}
+                        className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.07] bg-[#090B10] p-4"
+                      >
+                        <div>
+                          <p className="font-bold text-white">{b.title}</p>
+                          <p className="text-slate-400">Vị trí: {b.position}</p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            sendPatch({
+                              action: "TOGGLE_BANNER",
+                              bannerId: b.id,
+                              isActive: !b.is_active,
+                            })
+                          }
+                          className={`rounded-lg px-3 py-1 font-bold ${
+                            b.is_active
+                              ? "bg-emerald-500/20 text-emerald-300"
+                              : "bg-slate-700/40 text-slate-400"
+                          }`}
+                        >
+                          {b.is_active ? "Đang hiện" : "Đã ẩn"}
+                        </button>
+                      </div>
+                    ))
+                  )}
                 </div>
               </div>
             )}
@@ -712,14 +806,102 @@ export default function AdminDashboardPage() {
                 <h1 className="font-display text-2xl font-bold text-white">
                   Quản Lý Đánh Giá & Bình Luận ({data.reviews.length})
                 </h1>
-                <div className="rounded-2xl border border-white/10 bg-[#121620] p-5 text-xs text-slate-400">
-                  {data.reviews.length === 0
-                    ? "Chưa có bình luận nào từ khách hàng."
-                    : data.reviews.map((r) => (
-                        <div key={r.id} className="border-b border-white/10 py-3">
-                          <p className="text-white">{r.comment}</p>
+                <div className="rounded-2xl border border-white/10 bg-[#121620] p-5 space-y-4 text-xs">
+                  {data.reviews.length === 0 ? (
+                    <p className="text-slate-400">
+                      Chưa có bình luận nào từ khách hàng.
+                    </p>
+                  ) : (
+                    data.reviews.map((r) => {
+                      const prodName = Array.isArray(r.products)
+                        ? r.products[0]?.name
+                        : r.products?.name;
+                      const authorName = Array.isArray(r.profiles)
+                        ? r.profiles[0]?.full_name
+                        : r.profiles?.full_name;
+                      return (
+                        <div
+                          key={r.id}
+                          className="space-y-2.5 rounded-xl border border-white/[0.07] bg-[#090B10] p-4"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                              <span className="font-bold text-white">
+                                {authorName ?? "Thành viên AniMode"}
+                              </span>{" "}
+                              <span className="text-cyan-400">
+                                • {prodName ?? "Sản phẩm"}
+                              </span>
+                              {r.rating && (
+                                <span className="ml-2 text-amber-400">
+                                  {"★".repeat(r.rating)}
+                                </span>
+                              )}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                sendPatch({
+                                  action: "TOGGLE_REVIEW_STATUS",
+                                  reviewId: r.id,
+                                  status:
+                                    r.status === "PUBLISHED" ? "HIDDEN" : "PUBLISHED",
+                                })
+                              }
+                              className={`rounded-lg px-2.5 py-1 font-bold ${
+                                r.status === "PUBLISHED"
+                                  ? "bg-emerald-500/20 text-emerald-300"
+                                  : "bg-rose-500/20 text-rose-300"
+                              }`}
+                            >
+                              {r.status === "PUBLISHED" ? "Đang hiện" : "Đã ẩn"}
+                            </button>
+                          </div>
+
+                          <p className="text-slate-300">{r.comment}</p>
+
+                          {r.admin_reply && (
+                            <p className="rounded-lg border-l-2 border-cyan-400 bg-cyan-500/10 p-2 text-cyan-200">
+                              <strong>Shop đã trả lời:</strong> {r.admin_reply}
+                            </p>
+                          )}
+
+                          <div className="flex gap-2 pt-1">
+                            <input
+                              value={replyDrafts[r.id] ?? ""}
+                              onChange={(e) =>
+                                setReplyDrafts((prev) => ({
+                                  ...prev,
+                                  [r.id]: e.target.value,
+                                }))
+                              }
+                              placeholder="Nhập câu trả lời của Shop AniMode..."
+                              className="flex-1 rounded-lg border border-white/10 bg-[#121620] px-3 py-1.5 text-white"
+                            />
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const text = replyDrafts[r.id]?.trim();
+                                if (!text) return;
+                                await sendPatch({
+                                  action: "REPLY_REVIEW",
+                                  reviewId: r.id,
+                                  reply: text,
+                                });
+                                setReplyDrafts((prev) => ({
+                                  ...prev,
+                                  [r.id]: "",
+                                }));
+                              }}
+                              className="rounded-lg bg-cyan-400 px-3 py-1.5 font-bold text-slate-950"
+                            >
+                              Gửi trả lời
+                            </button>
+                          </div>
                         </div>
-                      ))}
+                      );
+                    })
+                  )}
                 </div>
               </div>
             )}

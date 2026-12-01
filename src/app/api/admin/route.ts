@@ -191,5 +191,38 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ ok: true });
   }
 
+  if (body.action === "TOGGLE_REVIEW_STATUS") {
+    const { error } = await supabase
+      .from("reviews")
+      .update({ status: body.status })
+      .eq("id", body.reviewId);
+    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+    return NextResponse.json({ ok: true });
+  }
+
+  if (body.action === "CREATE_BANNER") {
+    const { title, subtitle, imageUrl, linkUrl, position } = body;
+    const { error } = await supabase.from("banners").insert({
+      title,
+      subtitle: subtitle || null,
+      image_url: imageUrl || "/images/products/gojo-shibuya.jpg",
+      link_url: linkUrl || "/products",
+      position: position || "PROMO_STRIP",
+      sort_order: 1,
+      is_active: true,
+    });
+    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+    return NextResponse.json({ ok: true });
+  }
+
+  if (body.action === "TOGGLE_BANNER") {
+    const { error } = await supabase
+      .from("banners")
+      .update({ is_active: body.isActive })
+      .eq("id", body.bannerId);
+    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+    return NextResponse.json({ ok: true });
+  }
+
   return NextResponse.json({ error: "Unknown action" }, { status: 400 });
 }

@@ -27,6 +27,7 @@ type TabFilter = "ALL" | "IN_STOCK" | "PRE_ORDER" | "CLOSING_SOON";
 export default function HomePage() {
   const {
     products,
+    banners,
     catalogSource,
     cart,
     cartOpen,
@@ -189,6 +190,41 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+
+      {/* DYNAMIC BANNERS STRIP (from Supabase banners table) */}
+      {banners.length > 0 && (
+        <section className="mx-auto max-w-7xl px-4 pt-8 sm:px-6">
+          <div className="grid gap-3 md:grid-cols-3">
+            {banners.slice(0, 3).map((b) => (
+              <Link
+                key={b.id}
+                href={b.link_url ?? "/products"}
+                className="group flex items-center gap-3.5 rounded-2xl border border-cyan-500/25 bg-[#121620] p-3 transition hover:border-cyan-400/60 hover:bg-[#161B28]"
+              >
+                <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-white/10 bg-[#090B10]">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={b.image_url}
+                    alt={b.title}
+                    className="h-full w-full object-cover transition group-hover:scale-110"
+                  />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-display text-xs font-bold text-white group-hover:text-cyan-300">
+                    {b.title}
+                  </p>
+                  {b.subtitle && (
+                    <p className="mt-0.5 line-clamp-1 text-[11px] text-slate-400">
+                      {b.subtitle}
+                    </p>
+                  )}
+                </div>
+                <ArrowRight className="h-4 w-4 shrink-0 text-cyan-400" />
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* QUICK CATEGORIES & BRANDS */}
       <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6">

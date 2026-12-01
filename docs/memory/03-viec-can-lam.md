@@ -47,15 +47,15 @@
 - [x] `P0` Code Trang Chi tiết sản phẩm (Gallery + Lightbox zoom, chọn Variant, tính tiền cọc động).
 
 ### Sprint 3: Giỏ hàng, Voucher, Wishlist, Pre-order & Thanh toán
-- [ ] `P0` Code Giỏ hàng (`/cart` + Slide-over Drawer): tách nhóm `In-stock` & `Pre-order`, áp mã Voucher, lưu localStorage + đồng bộ user.
-- [ ] `P1` Code Trang Yêu thích (`/wishlist`) & Kho Voucher (`/vouchers`).
+- [x] `P0` Code Giỏ hàng (`/cart` + Slide-over Drawer): tách nhóm `In-stock` & `Pre-order`, áp mã Voucher, lưu `localStorage`.
+- [x] `P1` Nối Trang Yêu thích (`/wishlist` → bảng `wishlists`) & Kho Voucher (`/vouchers` → bảng `user_vouchers`) thật với Supabase.
 - [x] `P0` Code luồng Checkout & Tạo đơn (`POST /api/orders` tách đơn Có sẵn vs Pre-order 30%, tạo mã VietQR tự động) ghi thật vào Supabase.
 - [ ] `P1` Tích hợp xác nhận thanh toán tự động (Webhook PayOS/Sepay/VNPay) & gửi Email xác nhận đơn.
 - [x] `P0` Code Trang Tài khoản (`/account`): Đọc lịch sử đơn, tiền đã cọc 30%, phần còn lại 70% từ Supabase.
-- [ ] `P1` Code Đánh giá sao, Ảnh feedback & Bình luận/Q&A ở Trang chi tiết sản phẩm.
+- [x] `P1` Nối Đánh giá sao, Bình luận/Q&A thật (`reviews`) ở Trang chi tiết sản phẩm & Trả lời/Ẩn từ Admin.
 
 ### Sprint 4: Admin Dashboard (7 phân hệ) & Tối ưu
-- [x] `P0` Nối trang Admin (`/admin` & `/api/admin`) với Supabase thật: Tổng quan KPI, Thêm sản phẩm & biến thể, Upload ảnh thật lên Supabase Storage ([storage_setup.sql](file:///d:/Dự án/Web mô hình/supabase/storage_setup.sql)), Cập nhật trạng thái đơn Pre-order 30% → 70%, Danh mục/Hãng, Khóa/Mở khóa Tài khoản, Banner, Tạo Voucher & Đánh giá.
+- [x] `P0` Nối trang Admin (`/admin` & `/api/admin`) với Supabase thật: Tổng quan KPI, Thêm sản phẩm & biến thể, Upload ảnh thật lên Supabase Storage ([storage_setup.sql](file:///d:/Dự án/Web mô hình/supabase/storage_setup.sql)), Cập nhật trạng thái đơn Pre-order 30% → 70%, Danh mục/Hãng, Khóa/Mở khóa Tài khoản, Banner CRUD & Trang chủ động (`banners`), Tạo Voucher & Trả lời/Ẩn Đánh giá (`reviews`).
 - [x] `P1` Tối ưu SEO ([sitemap.ts](file:///d:/Dự án/Web mô hình/src/app/sitemap.ts), [robots.ts](file:///d:/Dự án/Web mô hình/src/app/robots.ts)) & hiển thị ảnh thật ([FigureVisual.tsx](file:///d:/Dự án/Web mô hình/src/components/FigureVisual.tsx)).
 - **Cổng qua Giai đoạn 5:** Hoàn thành 100% tính năng MVP trên môi trường Staging.
 

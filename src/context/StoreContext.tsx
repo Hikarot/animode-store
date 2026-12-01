@@ -58,8 +58,22 @@ export const MOCK_VOUCHERS: VoucherItem[] = [
   },
 ];
 
+export interface BannerItem {
+  id: string;
+  title: string;
+  subtitle: string | null;
+  image_url: string;
+  link_url: string | null;
+  position: "HERO" | "PROMO_STRIP" | "POPUP";
+}
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const isUuid = (val: string) => UUID_REGEX.test(val);
+
 interface StoreContextType {
   products: ProductItem[];
+  banners: BannerItem[];
   catalogSource: "supabase" | "fallback";
   cart: CartEntry[];
   cartOpen: boolean;
@@ -87,6 +101,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const supabase = createClient();
 
   const [products, setProducts] = useState<ProductItem[]>(ALL_MOCK_PRODUCTS);
+  const [banners, setBanners] = useState<BannerItem[]>([]);
   const [catalogSource, setCatalogSource] = useState<"supabase" | "fallback">(
     "fallback"
   );
@@ -180,8 +195,54 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setCatalogSource(source);
     });
 
+    // 4. Load real active banners from Supabase
+    supabase
+      .from("banners")
+      .select("id, title, subtitle, image_url, link_url, position")
+      .eq("is_active", true)
+      .order("sort_order", { ascending: true })
+      .then(({ data, error }) => {
+        if (!error && data && data.length > 0) {
+          setBanners(data as BannerItem[]);
+        }
+      });
+
     return () => subscription.unsubscribe();
   }, [supabase]);
+
+  // 5. Sync wishlists & saved vouchers from Supabase when logged in
+  useEffect(() => {
+    if (!userId) return;
+
+    supabase
+      .from("wishlists")
+      .select("product_id")
+      .eq("user_id", userId)
+      .then(({ data, error }) => {
+        if (!error && data) {
+          const dbIds = data.map((r) => r.product_id);
+          setWishlist((prev) => Array.from(new Set([...dbIds, ...prev])));
+        }
+      });
+
+    supabase
+      .from("user_vouchers")
+      .select("vouchers ( code )")
+      .eq("user_id", userId)
+      .then(({ data, error }) => {
+        if (!error && data) {
+          const codes = data
+            .map((r) => {
+              const v = Array.isArray(r.vouchers) ? r.vouchers[0] : r.vouchers;
+              return (v as { code?: string } | null)?.code;
+            })
+            .filter((c): c is string => Boolean(c));
+          if (codes.length > 0) {
+            setSavedVouchers((prev) => Array.from(new Set([...codes, ...prev])));
+          }
+        }
+      });
+  }, [userId, supabase]);
 
   const addToCart = (product: ProductItem, variant: ProductVariant) => {
     setCart((prev) => {
@@ -215,17 +276,54 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const clearCart = () => setCart([]);
 
   const toggleWishlist = (productId: string) => {
+    const exists = wishlist.includes(productId);
     setWishlist((prev) =>
-      prev.includes(productId)
-        ? prev.filter((id) => id !== productId)
-        : [...prev, productId]
+      exists ? prev.filter((id) => id !== productId) : [...prev, productId]
     );
+    if (userId && isUuid(productId)) {
+      if (exists) {
+        supabase
+          .from("wishlists")
+          .delete()
+          .eq("user_id", userId)
+          .eq("product_id", productId)
+          .then(() => {});
+      } else {
+        supabase
+          .from("wishlists")
+          .upsert(
+            { user_id: userId, product_id: productId },
+            { onConflict: "user_id,product_id" }
+          )
+          .then(() => {});
+      }
+    }
   };
 
   const toggleSaveVoucher = (code: string) => {
+    const exists = savedVouchers.includes(code);
     setSavedVouchers((prev) =>
-      prev.includes(code) ? prev.filter((c) => c !== code) : [...prev, code]
+      exists ? prev.filter((c) => c !== code) : [...prev, code]
     );
+    const vObj = vouchers.find((v) => v.code === code);
+    if (userId && vObj && isUuid(vObj.id)) {
+      if (exists) {
+        supabase
+          .from("user_vouchers")
+          .delete()
+          .eq("user_id", userId)
+          .eq("voucher_id", vObj.id)
+          .then(() => {});
+      } else {
+        supabase
+          .from("user_vouchers")
+          .upsert(
+            { user_id: userId, voucher_id: vObj.id },
+            { onConflict: "user_id,voucher_id" }
+          )
+          .then(() => {});
+      }
+    }
   };
 
   const logout = async () => {
@@ -238,6 +336,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     <StoreContext.Provider
       value={{
         products,
+        banners,
         catalogSource,
         cart,
         cartOpen,

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, use } from "react";
+import React, { useEffect, useState, use } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -13,6 +13,7 @@ import {
   X,
   Check,
   MessageSquare,
+  Send,
 } from "lucide-react";
 import {
   calcDeposit30,
@@ -22,6 +23,19 @@ import { useStore } from "@/context/StoreContext";
 import { Navbar } from "@/components/Navbar";
 import { FigureVisual } from "@/components/FigureVisual";
 import { CartDrawer } from "@/components/CartDrawer";
+import { createClient } from "@/lib/supabase/client";
+
+interface DBReview {
+  id: string;
+  rating: number | null;
+  comment: string;
+  admin_reply: string | null;
+  created_at: string;
+  profiles?: { full_name: string } | { full_name: string }[] | null;
+}
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default function ProductDetailPage({
   params,
@@ -39,6 +53,9 @@ export default function ProductDetailPage({
     removeFromCart,
     wishlist,
     toggleWishlist,
+    isLoggedIn,
+    userId,
+    userEmail,
   } = useStore();
 
   const product = products.find((p) => p.slug === slug) ?? products[0];
@@ -46,6 +63,57 @@ export default function ProductDetailPage({
   const [selectedVariantIdx, setSelectedVariantIdx] = useState(0);
   const [selectedGalleryIdx, setSelectedGalleryIdx] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
+
+  const [reviews, setReviews] = useState<DBReview[]>([]);
+  const [commentText, setCommentText] = useState("");
+  const [ratingVal, setRatingVal] = useState<number>(5);
+  const [submittingReview, setSubmittingReview] = useState(false);
+
+  useEffect(() => {
+    if (!UUID_REGEX.test(product.id)) return;
+    const supabase = createClient();
+    supabase
+      .from("reviews")
+      .select("id, rating, comment, admin_reply, created_at, profiles(full_name)")
+      .eq("product_id", product.id)
+      .eq("status", "PUBLISHED")
+      .order("created_at", { ascending: false })
+      .then(({ data }) => {
+        if (data) setReviews(data as DBReview[]);
+      });
+  }, [product.id]);
+
+  const handleSubmitReview = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!userId || !commentText.trim() || !UUID_REGEX.test(product.id)) return;
+    setSubmittingReview(true);
+    try {
+      const supabase = createClient();
+      const { data, error } = await supabase
+        .from("reviews")
+        .insert({
+          product_id: product.id,
+          user_id: userId,
+          rating: ratingVal,
+          comment: commentText.trim(),
+          status: "PUBLISHED",
+        })
+        .select("id, rating, comment, admin_reply, created_at")
+        .single();
+      if (!error && data) {
+        setReviews((prev) => [
+          {
+            ...(data as DBReview),
+            profiles: { full_name: userEmail.split("@")[0] },
+          },
+          ...prev,
+        ]);
+        setCommentText("");
+      }
+    } finally {
+      setSubmittingReview(false);
+    }
+  };
 
   const variant = product.variants[selectedVariantIdx] ?? product.variants[0];
   const isPreOrder = variant.status === "PRE_ORDER";
@@ -303,25 +371,104 @@ export default function ProductDetailPage({
               </div>
             </div>
 
-            {/* Sample Review & Shop Reply */}
-            <div className="rounded-2xl border border-white/10 bg-[#121620] p-5 space-y-3">
+            {/* Real Reviews & Q&A */}
+            <div className="rounded-2xl border border-white/10 bg-[#121620] p-5 space-y-4">
               <div className="flex items-center justify-between">
                 <h3 className="flex items-center gap-2 font-display text-sm font-bold text-white">
                   <MessageSquare className="h-4 w-4 text-cyan-400" />
-                  Đánh giá & Hỏi đáp ({product.reviewCount})
+                  Đánh giá & Hỏi đáp ({reviews.length || product.reviewCount})
                 </h3>
               </div>
-              <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3.5 text-xs space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="font-semibold text-white">Minh Khôi • Đã mua hàng</span>
-                  <span className="text-amber-400">★★★★★</span>
-                </div>
-                <p className="text-slate-300">
-                  Shop đóng gói double-box cực kỹ, hộp không móp góc nào. Đặt cọc 30% xong theo dõi tiến độ rất yên tâm.
+
+              {isLoggedIn && UUID_REGEX.test(product.id) ? (
+                <form onSubmit={handleSubmitReview} className="space-y-2.5">
+                  <div className="flex items-center gap-2 text-xs text-slate-300">
+                    <span>Đánh giá:</span>
+                    {[5, 4, 3, 2, 1].map((s) => (
+                      <button
+                        key={s}
+                        type="button"
+                        onClick={() => setRatingVal(s)}
+                        className={`rounded-md px-2 py-0.5 font-semibold ${
+                          ratingVal === s
+                            ? "bg-amber-400 text-slate-950"
+                            : "bg-white/5 text-slate-400 hover:text-white"
+                        }`}
+                      >
+                        {s}★
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex gap-2">
+                    <input
+                      value={commentText}
+                      onChange={(e) => setCommentText(e.target.value)}
+                      placeholder="Viết đánh giá hoặc đặt câu hỏi về sản phẩm..."
+                      className="flex-1 rounded-xl border border-white/10 bg-[#090B10] px-3 py-2 text-xs text-white focus:border-cyan-400 focus:outline-none"
+                    />
+                    <button
+                      type="submit"
+                      disabled={submittingReview || !commentText.trim()}
+                      className="flex items-center gap-1.5 rounded-xl bg-cyan-400 px-3.5 py-2 text-xs font-bold text-slate-950 disabled:opacity-50"
+                    >
+                      <Send className="h-3.5 w-3.5" />
+                      Gửi
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <p className="text-xs text-slate-400">
+                  <Link href="/auth/login" className="text-cyan-400 hover:underline">
+                    Đăng nhập tài khoản AniMode
+                  </Link>{" "}
+                  để gửi đánh giá hoặc câu hỏi cho shop.
                 </p>
-                <div className="rounded-lg border-l-2 border-cyan-400 bg-cyan-500/10 p-2.5 text-slate-200">
-                  <strong className="text-cyan-400">AniMode Shop:</strong> Cảm ơn bạn đã tin tưởng và ủng hộ AniMode ạ!
-                </div>
+              )}
+
+              <div className="space-y-3">
+                {reviews.length === 0 ? (
+                  <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3.5 text-xs space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold text-white">Minh Khôi • Collector</span>
+                      <span className="text-amber-400">★★★★★</span>
+                    </div>
+                    <p className="text-slate-300">
+                      Shop đóng gói double-box cực kỹ, hộp không móp góc nào. Đặt cọc 30% xong theo dõi tiến độ rất yên tâm.
+                    </p>
+                    <div className="rounded-lg border-l-2 border-cyan-400 bg-cyan-500/10 p-2.5 text-slate-200">
+                      <strong className="text-cyan-400">AniMode Shop:</strong> Cảm ơn bạn đã tin tưởng và ủng hộ AniMode ạ!
+                    </div>
+                  </div>
+                ) : (
+                  reviews.map((rev) => {
+                    const author =
+                      (Array.isArray(rev.profiles)
+                        ? rev.profiles[0]?.full_name
+                        : rev.profiles?.full_name) ?? "Thành viên AniMode";
+                    return (
+                      <div
+                        key={rev.id}
+                        className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3.5 text-xs space-y-2"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="font-semibold text-white">{author}</span>
+                          {rev.rating && (
+                            <span className="text-amber-400">
+                              {"★".repeat(rev.rating)}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-slate-300">{rev.comment}</p>
+                        {rev.admin_reply && (
+                          <div className="rounded-lg border-l-2 border-cyan-400 bg-cyan-500/10 p-2.5 text-slate-200">
+                            <strong className="text-cyan-400">AniMode Shop:</strong>{" "}
+                            {rev.admin_reply}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })
+                )}
               </div>
             </div>
           </div>
