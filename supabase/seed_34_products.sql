@@ -40,7 +40,12 @@ INSERT INTO public.series (name, slug) VALUES
   ('Char''s Counterattack', 'char-s-counterattack'),
   ('Gundam Unicorn', 'gundam-unicorn'),
   ('Gundam SEED Freedom', 'gundam-seed-freedom'),
-  ('Berserk', 'berserk')
+  ('Original Mecha', 'original-mecha'),
+  ('One Piece', 'one-piece'),
+  ('Berserk', 'berserk'),
+  ('Naruto Shippuden', 'naruto-shippuden'),
+  ('SPY x FAMILY', 'spy-x-family'),
+  ('JDM Legends', 'jdm-legends')
 ON CONFLICT (slug) DO NOTHING;
 
 -- 3. Seed 47 Additional Products (prod-9 to prod-55)
@@ -59,9 +64,19 @@ VALUES
   ('RG 1/144 Hi-Nu Gundam (Hyper Mega Bazooka)', 'rg-hi-nu-gundam-bandai', 'RG 1/144 Hi-Nu Gundam (Hyper Mega Bazooka) chính hãng Bandai Spirits (Char''s Counterattack), tỉ lệ RG 1/144, chất liệu PS / ABS, tình trạng MISB nguyên seal từ nhà sản xuất.', (SELECT id FROM public.categories WHERE slug = 'gunpla-mecha'), (SELECT id FROM public.brands WHERE slug = 'bandai-spirits'), (SELECT id FROM public.series WHERE slug = 'char-s-counterattack'), 'RG 1/144', 'PS / ABS', 'Cao 15 cm', 'MISB', 'Có sẵn tại kho', NULL, FALSE, TRUE),
   ('MG 1/100 MSN-04 Sazabi Ver.Ka', 'mg-sazabi-ver-ka-bandai', 'MG 1/100 MSN-04 Sazabi Ver.Ka chính hãng Bandai Spirits (Char''s Counterattack), tỉ lệ MG 1/100, chất liệu PS / ABS, tình trạng MISB nguyên seal từ nhà sản xuất.', (SELECT id FROM public.categories WHERE slug = 'gunpla-mecha'), (SELECT id FROM public.brands WHERE slug = 'bandai-spirits'), (SELECT id FROM public.series WHERE slug = 'char-s-counterattack'), 'MG 1/100', 'PS / ABS', 'Cao 23 cm', 'MISB', 'Có sẵn tại kho', NULL, FALSE, TRUE),
   ('METAL BUILD Destiny Gundam (Soul Red Ver.)', 'metal-build-destiny-gundam-festival', 'METAL BUILD Destiny Gundam (Soul Red Ver.) chính hãng Bandai Spirits (Mobile Suit Gundam SEED), tỉ lệ 1/100, chất liệu Die-cast / ABS, tình trạng MISB nguyên seal từ nhà sản xuất.', (SELECT id FROM public.categories WHERE slug = 'gunpla-mecha'), (SELECT id FROM public.brands WHERE slug = 'bandai-spirits'), (SELECT id FROM public.series WHERE slug = 'mobile-suit-gundam-seed'), '1/100', 'Die-cast / ABS', 'Cao 18 cm', 'MISB', 'Q2 / 2027', '2026-12-25T23:59:59+07:00', FALSE, TRUE),
+  ('RG 1/144 Sazabi (Mechanical Core Plating)', 'rg-sazabi-mechanical-core-plating', 'RG 1/144 Sazabi (Mechanical Core Plating) chính hãng Bandai Spirits (Char''s Counterattack), tỉ lệ RG 1/144, chất liệu PS / Plated ABS, tình trạng MISB nguyên seal từ nhà sản xuất.', (SELECT id FROM public.categories WHERE slug = 'gunpla-mecha'), (SELECT id FROM public.brands WHERE slug = 'bandai-spirits'), (SELECT id FROM public.series WHERE slug = 'char-s-counterattack'), 'RG 1/144', 'PS / Plated ABS', 'Cao 16 cm', 'MISB', 'Q1 / 2027', '2026-12-25T23:59:59+07:00', FALSE, TRUE),
   ('MGEX 1/100 Unicorn Gundam Ver.Ka (Full LED)', 'mgex-unicorn-gundam-ver-ka-led', 'MGEX 1/100 Unicorn Gundam Ver.Ka (Full LED) chính hãng Bandai Spirits (Gundam Unicorn), tỉ lệ MGEX 1/100, chất liệu PS / Flexible LED, tình trạng MISB nguyên seal từ nhà sản xuất.', (SELECT id FROM public.categories WHERE slug = 'gunpla-mecha'), (SELECT id FROM public.brands WHERE slug = 'bandai-spirits'), (SELECT id FROM public.series WHERE slug = 'gundam-unicorn'), 'MGEX 1/100', 'PS / Flexible LED', 'Cao 21 cm', 'MISB', 'Có sẵn tại kho', NULL, FALSE, TRUE),
   ('HGCE 1/144 Mighty Strike Freedom Gundam', 'hg-mighty-strike-freedom-seed-freedom', 'HGCE 1/144 Mighty Strike Freedom Gundam chính hãng Bandai Spirits (Gundam SEED Freedom), tỉ lệ HG 1/144, chất liệu PS, tình trạng MISB nguyên seal từ nhà sản xuất.', (SELECT id FROM public.categories WHERE slug = 'gunpla-mecha'), (SELECT id FROM public.brands WHERE slug = 'bandai-spirits'), (SELECT id FROM public.series WHERE slug = 'gundam-seed-freedom'), 'HG 1/144', 'PS', 'Cao 13.5 cm', 'MISB', 'Có sẵn tại kho', NULL, FALSE, TRUE),
-  ('Guts — Berserker Armor Unleash Edition', 'guts-berserker-armor-rage-1-4', 'Guts — Berserker Armor Unleash Edition chính hãng Prime 1 Studio (Berserk), tỉ lệ 1/4, chất liệu Polystone / LED, tình trạng MISB nguyên seal từ nhà sản xuất.', (SELECT id FROM public.categories WHERE slug = 'resin-gk'), (SELECT id FROM public.brands WHERE slug = 'prime-1-studio'), (SELECT id FROM public.series WHERE slug = 'berserk'), '1/4', 'Polystone / LED', 'Cao 72 cm', 'MISB', 'Q4 / 2027', '2026-12-25T23:59:59+07:00', FALSE, TRUE)
+  ('Progenitor Effect MCT-J02 Takeda Shingen (Alloy)', 'moshow-progenitor-effect-takeda-shingen', 'Progenitor Effect MCT-J02 Takeda Shingen (Alloy) chính hãng Kotobukiya (Original Mecha), tỉ lệ 1/72, chất liệu Die-cast / ABS, tình trạng MISB nguyên seal từ nhà sản xuất.', (SELECT id FROM public.categories WHERE slug = 'gunpla-mecha'), (SELECT id FROM public.brands WHERE slug = 'kotobukiya'), (SELECT id FROM public.series WHERE slug = 'original-mecha'), '1/72', 'Die-cast / ABS', 'Cao 28 cm', 'MISB', 'Q1 / 2027', '2026-12-25T23:59:59+07:00', FALSE, TRUE),
+  ('Monkey D. Luffy — Gear 5 Sun God Nika Diorama', 'luffy-gear-5-sun-god-nika-resin-1-4', 'Monkey D. Luffy — Gear 5 Sun God Nika Diorama chính hãng Prime 1 Studio (One Piece), tỉ lệ 1/4, chất liệu Polystone / Resin, tình trạng MISB nguyên seal từ nhà sản xuất.', (SELECT id FROM public.categories WHERE slug = 'resin-gk'), (SELECT id FROM public.brands WHERE slug = 'prime-1-studio'), (SELECT id FROM public.series WHERE slug = 'one-piece'), '1/4', 'Polystone / Resin', 'Cao 58 cm', 'MISB', 'Q3 / 2027', '2026-12-25T23:59:59+07:00', FALSE, TRUE),
+  ('Guts — Berserker Armor Unleash Edition', 'guts-berserker-armor-rage-1-4', 'Guts — Berserker Armor Unleash Edition chính hãng Prime 1 Studio (Berserk), tỉ lệ 1/4, chất liệu Polystone / LED, tình trạng MISB nguyên seal từ nhà sản xuất.', (SELECT id FROM public.categories WHERE slug = 'resin-gk'), (SELECT id FROM public.brands WHERE slug = 'prime-1-studio'), (SELECT id FROM public.series WHERE slug = 'berserk'), '1/4', 'Polystone / LED', 'Cao 72 cm', 'MISB', 'Q4 / 2027', '2026-12-25T23:59:59+07:00', FALSE, TRUE),
+  ('Roronoa Zoro — King of Hell Ashura 1/6', 'zoro-ashura-nine-sword-resin-1-6', 'Roronoa Zoro — King of Hell Ashura 1/6 chính hãng Prime 1 Studio (One Piece), tỉ lệ 1/6, chất liệu Resin / PU, tình trạng MISB nguyên seal từ nhà sản xuất.', (SELECT id FROM public.categories WHERE slug = 'resin-gk'), (SELECT id FROM public.brands WHERE slug = 'prime-1-studio'), (SELECT id FROM public.series WHERE slug = 'one-piece'), '1/6', 'Resin / PU', 'Cao 44 cm', 'MISB', 'Q2 / 2027', '2026-12-25T23:59:59+07:00', FALSE, TRUE),
+  ('Uchiha Itachi — Tsukuyomi & Susanoo Bust', 'itachi-uchiha-susanoo-resin-1-6', 'Uchiha Itachi — Tsukuyomi & Susanoo Bust chính hãng Prime 1 Studio (Naruto Shippuden), tỉ lệ 1/6, chất liệu Resin / Translucent, tình trạng MISB nguyên seal từ nhà sản xuất.', (SELECT id FROM public.categories WHERE slug = 'resin-gk'), (SELECT id FROM public.brands WHERE slug = 'prime-1-studio'), (SELECT id FROM public.series WHERE slug = 'naruto-shippuden'), '1/6', 'Resin / Translucent', 'Cao 46 cm', 'MISB', 'Có sẵn tại kho', NULL, FALSE, TRUE),
+  ('Ryomen Sukuna — Malevolent Shrine Throne', 'sukuna-malevolent-shrine-resin-1-6', 'Ryomen Sukuna — Malevolent Shrine Throne chính hãng Prime 1 Studio (Jujutsu Kaisen), tỉ lệ 1/6, chất liệu Polystone / Resin, tình trạng MISB nguyên seal từ nhà sản xuất.', (SELECT id FROM public.categories WHERE slug = 'resin-gk'), (SELECT id FROM public.brands WHERE slug = 'prime-1-studio'), (SELECT id FROM public.series WHERE slug = 'jujutsu-kaisen'), '1/6', 'Polystone / Resin', 'Cao 49 cm', 'MISB', 'Q3 / 2027', '2026-12-25T23:59:59+07:00', FALSE, TRUE),
+  ('Nendoroid Fern — Mage Apprentice Ver.', 'nendoroid-fern-sousou-no-frieren', 'Nendoroid Fern — Mage Apprentice Ver. chính hãng Good Smile Company (Sousou no Frieren), tỉ lệ Non-scale (10 cm), chất liệu PVC / ABS, tình trạng MISB nguyên seal từ nhà sản xuất.', (SELECT id FROM public.categories WHERE slug = 'nendoroid'), (SELECT id FROM public.brands WHERE slug = 'good-smile-company'), (SELECT id FROM public.series WHERE slug = 'sousou-no-frieren'), 'Non-scale (10 cm)', 'PVC / ABS', 'Cao 10 cm', 'MISB', 'Có sẵn tại kho', NULL, FALSE, TRUE),
+  ('Nendoroid Anya Forger — Eden Academy Ver.', 'nendoroid-anya-forger-spy-x-family', 'Nendoroid Anya Forger — Eden Academy Ver. chính hãng Good Smile Company (SPY x FAMILY), tỉ lệ Non-scale (10 cm), chất liệu PVC / ABS, tình trạng MISB nguyên seal từ nhà sản xuất.', (SELECT id FROM public.categories WHERE slug = 'nendoroid'), (SELECT id FROM public.brands WHERE slug = 'good-smile-company'), (SELECT id FROM public.series WHERE slug = 'spy-x-family'), 'Non-scale (10 cm)', 'PVC / ABS', 'Cao 10 cm', 'MISB', 'Có sẵn tại kho', NULL, FALSE, TRUE),
+  ('Nissan Skyline GT-R (R34) Nismo Z-Tune Bayside Blue', 'nissan-gt-r-r34-z-tune-autoart-1-18', 'Nissan Skyline GT-R (R34) Nismo Z-Tune Bayside Blue chính hãng AUTOart (JDM Legends), tỉ lệ 1/18, chất liệu Composite / Die-cast, tình trạng MISB nguyên seal từ nhà sản xuất.', (SELECT id FROM public.categories WHERE slug = 'die-cast'), (SELECT id FROM public.brands WHERE slug = 'autoart'), (SELECT id FROM public.series WHERE slug = 'jdm-legends'), '1/18', 'Composite / Die-cast', 'Dài 25.5 cm', 'MISB', 'Q1 / 2027', '2026-12-25T23:59:59+07:00', FALSE, TRUE),
+  ('Ferrari SF90 Stradale — Rosso Corsa 1/18', 'ferrari-sf90-stradale-bburago-1-18', 'Ferrari SF90 Stradale — Rosso Corsa 1/18 chính hãng AUTOart (Supercars Collection), tỉ lệ 1/18, chất liệu Die-cast Metal, tình trạng MISB nguyên seal từ nhà sản xuất.', (SELECT id FROM public.categories WHERE slug = 'die-cast'), (SELECT id FROM public.brands WHERE slug = 'autoart'), (SELECT id FROM public.series WHERE slug = 'supercars-collection'), '1/18', 'Die-cast Metal', 'Dài 26 cm', 'MISB', 'Có sẵn tại kho', NULL, FALSE, TRUE)
 ON CONFLICT (slug) DO NOTHING;
 
 -- 4. Seed Variants for prod-9 to prod-55
@@ -80,9 +95,19 @@ VALUES
   ((SELECT id FROM public.products WHERE slug = 'rg-hi-nu-gundam-bandai'), 'AM-PROD-19-STD', 'Standard Edition', 'IN_STOCK', 1190000, NULL, 'PERCENT', 30, 12),
   ((SELECT id FROM public.products WHERE slug = 'mg-sazabi-ver-ka-bandai'), 'AM-PROD-20-STD', 'Standard Edition', 'IN_STOCK', 2350000, NULL, 'PERCENT', 30, 7),
   ((SELECT id FROM public.products WHERE slug = 'metal-build-destiny-gundam-festival'), 'AM-PROD-21-STD', 'Standard Edition', 'PRE_ORDER', 7800000, NULL, 'PERCENT', 30, 5),
+  ((SELECT id FROM public.products WHERE slug = 'rg-sazabi-mechanical-core-plating'), 'AM-PROD-22-STD', 'Standard Edition', 'PRE_ORDER', 3150000, NULL, 'PERCENT', 30, 8),
   ((SELECT id FROM public.products WHERE slug = 'mgex-unicorn-gundam-ver-ka-led'), 'AM-PROD-23-STD', 'Standard Edition', 'IN_STOCK', 5450000, NULL, 'PERCENT', 30, 3),
   ((SELECT id FROM public.products WHERE slug = 'hg-mighty-strike-freedom-seed-freedom'), 'AM-PROD-24-STD', 'Standard Edition', 'IN_STOCK', 780000, NULL, 'PERCENT', 30, 22),
-  ((SELECT id FROM public.products WHERE slug = 'guts-berserker-armor-rage-1-4'), 'AM-PROD-27-STD', 'Standard Edition', 'PRE_ORDER', 29500000, NULL, 'PERCENT', 30, 3)
+  ((SELECT id FROM public.products WHERE slug = 'moshow-progenitor-effect-takeda-shingen'), 'AM-PROD-25-STD', 'Standard Edition', 'PRE_ORDER', 3450000, NULL, 'PERCENT', 30, 10),
+  ((SELECT id FROM public.products WHERE slug = 'luffy-gear-5-sun-god-nika-resin-1-4'), 'AM-PROD-26-STD', 'Standard Edition', 'PRE_ORDER', 18500000, NULL, 'PERCENT', 30, 5),
+  ((SELECT id FROM public.products WHERE slug = 'guts-berserker-armor-rage-1-4'), 'AM-PROD-27-STD', 'Standard Edition', 'PRE_ORDER', 29500000, NULL, 'PERCENT', 30, 3),
+  ((SELECT id FROM public.products WHERE slug = 'zoro-ashura-nine-sword-resin-1-6'), 'AM-PROD-28-STD', 'Standard Edition', 'PRE_ORDER', 11200000, NULL, 'PERCENT', 30, 6),
+  ((SELECT id FROM public.products WHERE slug = 'itachi-uchiha-susanoo-resin-1-6'), 'AM-PROD-29-STD', 'Standard Edition', 'IN_STOCK', 12900000, NULL, 'PERCENT', 30, 2),
+  ((SELECT id FROM public.products WHERE slug = 'sukuna-malevolent-shrine-resin-1-6'), 'AM-PROD-30-STD', 'Standard Edition', 'PRE_ORDER', 14800000, NULL, 'PERCENT', 30, 4),
+  ((SELECT id FROM public.products WHERE slug = 'nendoroid-fern-sousou-no-frieren'), 'AM-PROD-36-STD', 'Standard Edition', 'IN_STOCK', 1320000, NULL, 'PERCENT', 30, 11),
+  ((SELECT id FROM public.products WHERE slug = 'nendoroid-anya-forger-spy-x-family'), 'AM-PROD-37-STD', 'Standard Edition', 'IN_STOCK', 1250000, NULL, 'PERCENT', 30, 18),
+  ((SELECT id FROM public.products WHERE slug = 'nissan-gt-r-r34-z-tune-autoart-1-18'), 'AM-PROD-48-STD', 'Standard Edition', 'PRE_ORDER', 6400000, NULL, 'PERCENT', 30, 6),
+  ((SELECT id FROM public.products WHERE slug = 'ferrari-sf90-stradale-bburago-1-18'), 'AM-PROD-49-STD', 'Standard Edition', 'IN_STOCK', 3900000, NULL, 'PERCENT', 30, 8)
 ON CONFLICT (sku) DO NOTHING;
 
 -- 5. Seed Unique Primary Image for All 55 Products
@@ -110,9 +135,19 @@ FROM (VALUES
   ('rg-hi-nu-gundam-bandai', '/images/products/rg-hi-nu.jpg'),
   ('mg-sazabi-ver-ka-bandai', '/images/products/mg-sazabi.jpg'),
   ('metal-build-destiny-gundam-festival', '/images/products/metal-build-destiny.jpg'),
+  ('rg-sazabi-mechanical-core-plating', '/images/products/rg-sazabi-plating.jpg'),
   ('mgex-unicorn-gundam-ver-ka-led', '/images/products/mgex-unicorn-led.jpg'),
   ('hg-mighty-strike-freedom-seed-freedom', '/images/products/hg-mighty-strike-freedom.jpg'),
-  ('guts-berserker-armor-rage-1-4', '/images/products/guts-berserker-resin.jpg')
+  ('moshow-progenitor-effect-takeda-shingen', '/images/products/takeda-shingen-mecha.jpg'),
+  ('luffy-gear-5-sun-god-nika-resin-1-4', '/images/products/luffy-gear5-resin.jpg'),
+  ('guts-berserker-armor-rage-1-4', '/images/products/guts-berserker-resin.jpg'),
+  ('zoro-ashura-nine-sword-resin-1-6', '/images/products/zoro-ashura-resin.jpg'),
+  ('itachi-uchiha-susanoo-resin-1-6', '/images/products/itachi-susanoo-resin.jpg'),
+  ('sukuna-malevolent-shrine-resin-1-6', '/images/products/sukuna-shrine-resin.jpg'),
+  ('nendoroid-fern-sousou-no-frieren', '/images/products/nendoroid-fern.jpg'),
+  ('nendoroid-anya-forger-spy-x-family', '/images/products/nendoroid-anya.jpg'),
+  ('nissan-gt-r-r34-z-tune-autoart-1-18', '/images/products/nissan-gtr-r34.jpg'),
+  ('ferrari-sf90-stradale-bburago-1-18', '/images/products/ferrari-sf90.jpg')
 ) AS v(slug, img)
 JOIN public.products p ON p.slug = v.slug
 WHERE NOT EXISTS (
