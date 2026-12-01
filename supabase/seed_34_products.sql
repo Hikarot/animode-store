@@ -1,5 +1,5 @@
 -- ============================================================
--- AniMode Store — Full 55 Models Seed (Brands, Series, Products, Variants, Images)
+-- AniMode Store — Full 34 Models, Images, Banners, Reviews & Wishlists Seed
 -- Safe to re-run (ON CONFLICT DO NOTHING)
 -- ============================================================
 
@@ -153,3 +153,47 @@ JOIN public.products p ON p.slug = v.slug
 WHERE NOT EXISTS (
   SELECT 1 FROM public.product_images pi WHERE pi.product_id = p.id
 );
+
+-- 6. Seed Sample Banners
+INSERT INTO public.banners (title, subtitle, image_url, link_url, position, sort_order, is_active)
+SELECT v.title, v.subtitle, v.image_url, v.link_url, v.position, v.sort_order, TRUE
+FROM (VALUES
+  ('Gojo Satoru — Shibuya Incident Ver. 1/7', 'PRE-ORDER NỔI BẬT • CỌC ĐỒNG NHẤT 30%', '/images/products/gojo-shibuya.jpg', '/products/gojo-satoru-shibuya-scramble-1-7', 'HERO', 1),
+  ('MGEX 1/100 Strike Freedom Gundam', 'CÓ SẴN TẠI KHO • GIAO NHANH DOUBLE-BOX', '/images/products/mgex-strike-freedom.jpg', '/products/mgex-strike-freedom-gundam-bandai', 'HERO', 2),
+  ('Ưu Đãi Thành Viên Mới — Mã ANIMODE100', 'Giảm ngay 100.000đ cho đơn mô hình từ 2.000.000đ', '/images/products/miku-15th.jpg', '/vouchers', 'PROMO_STRIP', 3)
+) AS v(title, subtitle, image_url, link_url, position, sort_order)
+WHERE NOT EXISTS (
+  SELECT 1 FROM public.banners b WHERE b.title = v.title
+);
+
+-- 7. Seed Sample Reviews, Wishlists & Saved Vouchers (if at least 1 user profile exists)
+INSERT INTO public.reviews (product_id, user_id, rating, comment, admin_reply, admin_replied_at, status)
+SELECT
+  (SELECT id FROM public.products WHERE slug = 'gojo-satoru-shibuya-scramble-1-7' LIMIT 1),
+  (SELECT id FROM public.profiles ORDER BY created_at ASC LIMIT 1),
+  5,
+  'Shop đóng gói double-box cực kỹ, hộp không móp góc nào. Đặt cọc 30% xong theo dõi tiến độ rất yên tâm.',
+  'Cảm ơn bạn đã tin tưởng và ủng hộ AniMode ạ!',
+  NOW(),
+  'PUBLISHED'
+WHERE EXISTS (SELECT 1 FROM public.profiles)
+  AND EXISTS (SELECT 1 FROM public.products WHERE slug = 'gojo-satoru-shibuya-scramble-1-7')
+  AND NOT EXISTS (SELECT 1 FROM public.reviews);
+
+INSERT INTO public.wishlists (user_id, product_id)
+SELECT
+  (SELECT id FROM public.profiles ORDER BY created_at ASC LIMIT 1),
+  p.id
+FROM public.products p
+WHERE p.slug IN ('gojo-satoru-shibuya-scramble-1-7', 'mgex-strike-freedom-gundam-bandai')
+  AND EXISTS (SELECT 1 FROM public.profiles)
+ON CONFLICT (user_id, product_id) DO NOTHING;
+
+INSERT INTO public.user_vouchers (user_id, voucher_id)
+SELECT
+  (SELECT id FROM public.profiles ORDER BY created_at ASC LIMIT 1),
+  v.id
+FROM public.vouchers v
+WHERE v.code = 'ANIMODE100'
+  AND EXISTS (SELECT 1 FROM public.profiles)
+ON CONFLICT (user_id, voucher_id) DO NOTHING;
