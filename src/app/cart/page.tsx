@@ -16,6 +16,7 @@ import { useStore, MOCK_VOUCHERS } from "@/context/StoreContext";
 import { calcDeposit30, formatVND } from "@/data/mockProducts";
 import { Navbar } from "@/components/Navbar";
 import { CartDrawer } from "@/components/CartDrawer";
+import { FigureVisual } from "@/components/FigureVisual";
 
 export default function CartPage() {
   const {
@@ -133,10 +134,8 @@ export default function CartPage() {
                           className="flex flex-col justify-between gap-4 border-b border-white/[0.06] pb-4 last:border-0 last:pb-0 sm:flex-row sm:items-center"
                         >
                           <div className="flex items-center gap-4">
-                            <div
-                              className={`flex h-20 w-16 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-gradient-to-br ${product.accentGradient} text-xs font-bold text-cyan-300`}
-                            >
-                              {product.scale}
+                            <div className="h-20 w-16 shrink-0 overflow-hidden rounded-xl border border-white/10">
+                              <FigureVisual product={product} className="h-full w-full" />
                             </div>
                             <div>
                               <Link

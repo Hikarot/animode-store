@@ -88,6 +88,7 @@ export default function ProductDetailPage({
               <FigureVisual
                 product={product}
                 size="lg"
+                galleryIndex={selectedGalleryIdx}
                 label={product.galleryLabels[selectedGalleryIdx]}
                 className="h-full w-full"
               />
@@ -108,16 +109,21 @@ export default function ProductDetailPage({
                   key={label}
                   type="button"
                   onClick={() => setSelectedGalleryIdx(idx)}
-                  className={`overflow-hidden rounded-xl border p-2 text-center transition ${
+                  className={`overflow-hidden rounded-xl border p-1.5 text-center transition ${
                     selectedGalleryIdx === idx
-                      ? "border-cyan-400 bg-cyan-500/10"
+                      ? "border-cyan-400 bg-cyan-500/15 shadow-[0_0_16px_-4px_rgba(6,182,212,0.5)]"
                       : "border-white/10 bg-[#121620] hover:border-white/25"
                   }`}
                 >
-                  <div
-                    className={`mb-1.5 h-12 w-full rounded-lg bg-gradient-to-br ${product.accentGradient}`}
-                  />
-                  <span className="block truncate text-[11px] text-slate-300">
+                  <div className="mb-1.5 h-16 w-full overflow-hidden rounded-lg">
+                    <FigureVisual
+                      product={product}
+                      size="sm"
+                      galleryIndex={idx}
+                      className="h-full w-full"
+                    />
+                  </div>
+                  <span className="block truncate text-[11px] font-medium text-slate-300">
                     {label}
                   </span>
                 </button>
@@ -342,6 +348,7 @@ export default function ProductDetailPage({
             <FigureVisual
               product={product}
               size="lg"
+              galleryIndex={selectedGalleryIdx}
               label={`Zoom: ${product.galleryLabels[selectedGalleryIdx]}`}
               className="h-full w-full"
             />

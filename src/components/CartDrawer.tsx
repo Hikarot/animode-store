@@ -8,6 +8,7 @@ import {
   calcDeposit30,
   formatVND,
 } from "@/data/mockProducts";
+import { FigureVisual } from "./FigureVisual";
 
 export interface CartEntry {
   product: ProductItem;
@@ -76,8 +77,8 @@ export function CartDrawer({
             key={variant.id}
             className="flex gap-3 rounded-xl border border-white/[0.07] bg-[#161B28] p-3"
           >
-            <div className={`h-16 w-14 shrink-0 rounded-lg bg-gradient-to-br ${product.accentGradient} border border-white/10 flex items-center justify-center text-[10px] font-bold text-cyan-300`}>
-              {product.scale}
+            <div className="h-16 w-14 shrink-0 overflow-hidden rounded-lg border border-white/10">
+              <FigureVisual product={product} className="h-full w-full" />
             </div>
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold text-white">
