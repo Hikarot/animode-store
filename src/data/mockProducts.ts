@@ -24,6 +24,7 @@ export interface ProductItem {
   preorderDeadline?: string;
   accentGradient: string;
   imageUrl?: string;
+  galleryImages?: string[];
   badgeTag?: string;
   rating: number;
   reviewCount: number;

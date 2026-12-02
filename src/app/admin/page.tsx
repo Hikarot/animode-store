@@ -22,8 +22,10 @@ import {
   Search,
   Check,
   X,
+  Star,
+  Layers,
 } from "lucide-react";
-import { formatVND, calcDeposit30 } from "@/data/mockProducts";
+import { ALL_MOCK_PRODUCTS, formatVND, calcDeposit30 } from "@/data/mockProducts";
 import { createClient } from "@/lib/supabase/client";
 
 type AdminTab =
@@ -52,10 +54,26 @@ interface AdminData {
     name: string;
     slug: string;
     scale: string;
+    description?: string | null;
+    material?: string | null;
+    dimensions?: string | null;
+    release_date_text?: string | null;
     category_id?: string | null;
     brand_id?: string | null;
     categories: { name: string } | { name: string }[] | null;
-    product_variants: { id: string; status: string; price: number; stock_quantity: number }[];
+    product_variants: {
+      id: string;
+      variant_name?: string;
+      status: string;
+      price: number;
+      stock_quantity: number;
+    }[];
+    product_images?: {
+      id: string;
+      image_url: string;
+      is_primary: boolean;
+      sort_order: number;
+    }[];
   }[];
   orders: {
     id: string;
@@ -175,6 +193,17 @@ export default function AdminDashboardPage() {
   const [newProdStatus, setNewProdStatus] = useState<"IN_STOCK" | "PRE_ORDER">("PRE_ORDER");
   const [newProdPrice, setNewProdPrice] = useState("4500000");
   const [newProdStock, setNewProdStock] = useState("10");
+  const [newProdImageUrl, setNewProdImageUrl] = useState("");
+  const [newProdDesc, setNewProdDesc] = useState("");
+
+  // Product Media & Variant Manager
+  const [managingProductId, setManagingProductId] = useState<string | null>(null);
+  const [galleryImageUrlInput, setGalleryImageUrlInput] = useState("");
+  const [uploadAsPrimary, setUploadAsPrimary] = useState(false);
+  const [newVarName, setNewVarName] = useState("");
+  const [newVarStatus, setNewVarStatus] = useState<"IN_STOCK" | "PRE_ORDER">("IN_STOCK");
+  const [newVarPrice, setNewVarPrice] = useState("4500000");
+  const [newVarStock, setNewVarStock] = useState("5");
 
   // Quick Add Voucher form
   const [showAddVoucher, setShowAddVoucher] = useState(false);
@@ -274,9 +303,13 @@ export default function AdminDashboardPage() {
       status: newProdStatus,
       price: Number(newProdPrice),
       stock: Number(newProdStock),
+      imageUrl: newProdImageUrl.trim() || undefined,
+      description: newProdDesc.trim() || undefined,
     });
     if (ok) {
       setNewProdName("");
+      setNewProdImageUrl("");
+      setNewProdDesc("");
       setShowAddProduct(false);
     }
   };
@@ -300,7 +333,11 @@ export default function AdminDashboardPage() {
   };
 
   const [uploadingId, setUploadingId] = useState<string | null>(null);
-  const handleUploadImage = async (productId: string, file: File) => {
+  const handleUploadImage = async (
+    productId: string,
+    file: File,
+    isPrimary = true
+  ) => {
     setUploadingId(productId);
     try {
       const supabase = createClient();
@@ -310,7 +347,12 @@ export default function AdminDashboardPage() {
         .from("product-images")
         .upload(filePath, file, { upsert: true });
       if (uploadErr) {
-        alert("Lỗi upload ảnh (hãy chạy storage_setup.sql trên Supabase): " + uploadErr.message);
+        setActionFeedback({
+          type: "error",
+          text:
+            "Lỗi upload ảnh (hãy kiểm tra bucket product-images trên Supabase): " +
+            uploadErr.message,
+        });
         return;
       }
       const { data: pub } = supabase.storage
@@ -320,6 +362,7 @@ export default function AdminDashboardPage() {
         action: "SAVE_PRODUCT_IMAGE",
         productId,
         imageUrl: pub.publicUrl,
+        isPrimary,
       });
     } finally {
       setUploadingId(null);
@@ -603,6 +646,19 @@ export default function AdminDashboardPage() {
                       placeholder="Số lượng tồn / slot"
                       className="rounded-xl border border-white/10 bg-[#090B10] px-3 py-2 text-xs text-white"
                     />
+                    <input
+                      value={newProdImageUrl}
+                      onChange={(e) => setNewProdImageUrl(e.target.value)}
+                      placeholder="URL ảnh chính (tuỳ chọn, vd: /images/products/... hoặc https://...)"
+                      className="sm:col-span-2 rounded-xl border border-white/10 bg-[#090B10] px-3 py-2 text-xs text-white"
+                    />
+                    <textarea
+                      rows={2}
+                      value={newProdDesc}
+                      onChange={(e) => setNewProdDesc(e.target.value)}
+                      placeholder="Mô tả ngắn về mô hình (tuỳ chọn)"
+                      className="sm:col-span-2 rounded-xl border border-white/10 bg-[#090B10] px-3 py-2 text-xs text-white"
+                    />
                     <button
                       type="submit"
                       disabled={isSubmitting}
@@ -753,6 +809,242 @@ export default function AdminDashboardPage() {
                   </form>
                 )}
 
+                {managingProductId && (() => {
+                  const mp = data.products.find((x) => x.id === managingProductId);
+                  if (!mp) return null;
+                  const mpImages = [...(mp.product_images ?? [])].sort((a, b) =>
+                    a.is_primary === b.is_primary ? (a.sort_order ?? 0) - (b.sort_order ?? 0) : a.is_primary ? -1 : 1
+                  );
+                  return (
+                    <div className="space-y-5 rounded-2xl border border-cyan-500/35 bg-[#121620] p-5 text-xs">
+                      <div className="flex items-center justify-between border-b border-white/10 pb-3">
+                        <div>
+                          <h3 className="font-display text-sm font-bold text-cyan-300">
+                            Quản lý Ảnh & Biến thể: {mp.name}
+                          </h3>
+                          <p className="text-[11px] text-slate-400">
+                            {mpImages.length} ảnh trong DB • {mp.product_variants.length} phiên bản
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setManagingProductId(null)}
+                          className="rounded-lg border border-white/10 px-3 py-1 text-slate-300 hover:text-white"
+                        >
+                          Đóng
+                        </button>
+                      </div>
+
+                      {/* Image Gallery Manager */}
+                      <div className="space-y-3">
+                        <h4 className="font-bold text-white">1. Thư viện ảnh sản phẩm</h4>
+                        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                          {mpImages.map((img) => (
+                            <div
+                              key={img.id}
+                              className={`overflow-hidden rounded-xl border bg-[#090B10] p-2 space-y-2 ${
+                                img.is_primary ? "border-cyan-400" : "border-white/10"
+                              }`}
+                            >
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={img.image_url}
+                                alt={mp.name}
+                                className="aspect-[4/5] w-full rounded-lg object-cover"
+                              />
+                              <div className="flex items-center justify-between gap-1">
+                                {img.is_primary ? (
+                                  <span className="inline-flex items-center gap-1 rounded bg-cyan-500/20 px-2 py-0.5 text-[10px] font-bold text-cyan-300">
+                                    <Star className="h-3 w-3 fill-current" /> Ảnh chính
+                                  </span>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    disabled={isSubmitting}
+                                    onClick={() =>
+                                      sendPatch({
+                                        action: "SET_PRIMARY_IMAGE",
+                                        productId: mp.id,
+                                        imageId: img.id,
+                                      })
+                                    }
+                                    className="rounded bg-white/5 px-2 py-0.5 text-[10px] font-semibold text-slate-300 hover:text-cyan-300"
+                                  >
+                                    Đặt ảnh chính
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  aria-label="Xóa ảnh"
+                                  disabled={isSubmitting}
+                                  onClick={() => {
+                                    if (confirm("Xóa ảnh này?")) {
+                                      sendPatch({ action: "DELETE_PRODUCT_IMAGE", imageId: img.id });
+                                    }
+                                  }}
+                                  className="rounded p-1 text-rose-400 hover:bg-rose-500/10"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-[#090B10] p-3">
+                          <label className="flex items-center gap-1.5 text-[11px] text-slate-300">
+                            <input
+                              type="checkbox"
+                              checked={uploadAsPrimary}
+                              onChange={(e) => setUploadAsPrimary(e.target.checked)}
+                            />
+                            <span>Đặt làm ảnh chính</span>
+                          </label>
+                          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-cyan-400 px-3 py-1.5 font-bold text-slate-950 hover:bg-cyan-300">
+                            {uploadingId === mp.id ? "Đang tải..." : "Upload file ảnh"}
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="hidden"
+                              onChange={(e) => {
+                                const f = e.target.files?.[0];
+                                if (f) handleUploadImage(mp.id, f, uploadAsPrimary);
+                              }}
+                            />
+                          </label>
+                          <input
+                            value={galleryImageUrlInput}
+                            onChange={(e) => setGalleryImageUrlInput(e.target.value)}
+                            placeholder="Hoặc dán URL ảnh (/images/products/... hoặc https://...)"
+                            className="flex-1 min-w-[200px] rounded-lg border border-white/10 bg-[#121620] px-3 py-1.5 text-white"
+                          />
+                          <button
+                            type="button"
+                            disabled={isSubmitting || !galleryImageUrlInput.trim()}
+                            onClick={async () => {
+                              const ok = await sendPatch({
+                                action: "SAVE_PRODUCT_IMAGE",
+                                productId: mp.id,
+                                imageUrl: galleryImageUrlInput.trim(),
+                                isPrimary: uploadAsPrimary || mpImages.length === 0,
+                              });
+                              if (ok) setGalleryImageUrlInput("");
+                            }}
+                            className="rounded-lg border border-cyan-500/40 bg-cyan-500/15 px-3 py-1.5 font-bold text-cyan-300 disabled:opacity-40"
+                          >
+                            Thêm URL ảnh
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Variants Manager */}
+                      <div className="space-y-3 border-t border-white/10 pt-4">
+                        <h4 className="font-bold text-white">2. Các phiên bản (Variants)</h4>
+                        <div className="space-y-2">
+                          {mp.product_variants.map((vr) => (
+                            <div
+                              key={vr.id}
+                              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.07] bg-[#090B10] px-3 py-2.5"
+                            >
+                              <div>
+                                <span className="font-semibold text-white">
+                                  {vr.variant_name ?? "Standard Edition"}
+                                </span>{" "}
+                                <span className="ml-2 rounded bg-white/5 px-1.5 py-0.5 text-[10px] text-cyan-300">
+                                  {vr.status}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-3 tabular-nums">
+                                <span className="text-slate-300">
+                                  {formatVND(vr.price)} • Tồn: {vr.stock_quantity}
+                                </span>
+                                {mp.product_variants.length > 1 && (
+                                  <button
+                                    type="button"
+                                    aria-label={`Xóa biến thể ${vr.variant_name ?? ""}`}
+                                    onClick={() => {
+                                      if (confirm(`Xóa phiên bản "${vr.variant_name}"?`)) {
+                                        sendPatch({ action: "DELETE_VARIANT", variantId: vr.id });
+                                      }
+                                    }}
+                                    className="text-rose-400 hover:text-rose-300"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+
+                        <form
+                          onSubmit={async (e) => {
+                            e.preventDefault();
+                            const ok = await sendPatch({
+                              action: "CREATE_VARIANT",
+                              productId: mp.id,
+                              variantName: newVarName,
+                              status: newVarStatus,
+                              price: Number(newVarPrice),
+                              stock: Number(newVarStock),
+                            });
+                            if (ok) setNewVarName("");
+                          }}
+                          className="grid gap-2 rounded-xl border border-white/10 bg-[#090B10] p-3 sm:grid-cols-5"
+                        >
+                          <input
+                            required
+                            value={newVarName}
+                            onChange={(e) => setNewVarName(e.target.value)}
+                            placeholder="Tên bản (vd: Deluxe)"
+                            className="rounded-lg border border-white/10 bg-[#121620] px-2.5 py-1.5 text-white sm:col-span-2"
+                          />
+                          <select
+                            aria-label="Trạng thái biến thể mới"
+                            value={newVarStatus}
+                            onChange={(e) =>
+                              setNewVarStatus(e.target.value as "IN_STOCK" | "PRE_ORDER")
+                            }
+                            className="rounded-lg border border-white/10 bg-[#121620] px-2.5 py-1.5 text-white"
+                          >
+                            <option value="IN_STOCK">IN_STOCK</option>
+                            <option value="PRE_ORDER">PRE_ORDER</option>
+                          </select>
+                          <input
+                            type="number"
+                            min={0}
+                            required
+                            aria-label="Giá biến thể mới"
+                            value={newVarPrice}
+                            onChange={(e) => setNewVarPrice(e.target.value)}
+                            placeholder="Giá"
+                            className="rounded-lg border border-white/10 bg-[#121620] px-2.5 py-1.5 text-white"
+                          />
+                          <div className="flex gap-1.5">
+                            <input
+                              type="number"
+                              min={0}
+                              required
+                              aria-label="Tồn kho biến thể mới"
+                              value={newVarStock}
+                              onChange={(e) => setNewVarStock(e.target.value)}
+                              placeholder="SL"
+                              className="w-16 rounded-lg border border-white/10 bg-[#121620] px-2 py-1.5 text-white"
+                            />
+                            <button
+                              type="submit"
+                              disabled={isSubmitting}
+                              className="flex-1 rounded-lg bg-cyan-400 px-2.5 py-1.5 font-bold text-slate-950 disabled:opacity-50"
+                            >
+                              + Bản
+                            </button>
+                          </div>
+                        </form>
+                      </div>
+                    </div>
+                  );
+                })()}
+
                 <div className="overflow-x-auto rounded-2xl border border-white/10 bg-[#121620]">
                   <table className="w-full text-left text-xs">
                     <thead className="border-b border-white/10 text-slate-400">
@@ -783,9 +1075,40 @@ export default function AdminDashboardPage() {
                         );
                         return pageItems.map((p) => {
                           const v = p.product_variants[0];
+                          const dbImgs = [...(p.product_images ?? [])].sort((a, b) =>
+                            a.is_primary === b.is_primary ? 0 : a.is_primary ? -1 : 1
+                          );
+                          const thumbUrl =
+                            dbImgs[0]?.image_url ??
+                            ALL_MOCK_PRODUCTS.find((m) => m.slug === p.slug)?.imageUrl;
                           return (
                             <tr key={p.id} className="hover:bg-white/[0.02]">
-                              <td className="p-4 font-semibold text-white">{p.name}</td>
+                              <td className="p-4">
+                                <div className="flex items-center gap-3">
+                                  <div className="h-12 w-10 shrink-0 overflow-hidden rounded-lg border border-white/10 bg-[#090B10]">
+                                    {thumbUrl ? (
+                                      /* eslint-disable-next-line @next/next/no-img-element */
+                                      <img
+                                        src={thumbUrl}
+                                        alt={p.name}
+                                        className="h-full w-full object-cover"
+                                      />
+                                    ) : (
+                                      <div className="flex h-full w-full items-center justify-center text-[10px] text-slate-500">
+                                        N/A
+                                      </div>
+                                    )}
+                                  </div>
+                                  <div className="min-w-0">
+                                    <p className="font-semibold text-white line-clamp-1">
+                                      {p.name}
+                                    </p>
+                                    <p className="text-[11px] text-slate-400">
+                                      {dbImgs.length} ảnh DB • {p.product_variants.length} phiên bản
+                                    </p>
+                                  </div>
+                                </div>
+                              </td>
                               <td className="p-4 text-slate-300">{p.scale}</td>
                               <td className="p-4">
                                 <span
@@ -814,18 +1137,33 @@ export default function AdminDashboardPage() {
                                 {v?.stock_quantity ?? 0}
                               </td>
                               <td className="p-4">
-                                <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-2.5 py-1 text-[11px] font-semibold text-cyan-300 hover:bg-cyan-500/20">
-                                  {uploadingId === p.id ? "Đang tải..." : "Upload ảnh"}
-                                  <input
-                                    type="file"
-                                    accept="image/*"
-                                    className="hidden"
-                                    onChange={(e) => {
-                                      const f = e.target.files?.[0];
-                                      if (f) handleUploadImage(p.id, f);
-                                    }}
-                                  />
-                                </label>
+                                <div className="flex items-center gap-1.5">
+                                  <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-2.5 py-1 text-[11px] font-semibold text-cyan-300 hover:bg-cyan-500/20">
+                                    {uploadingId === p.id ? "Đang tải..." : "Upload"}
+                                    <input
+                                      type="file"
+                                      accept="image/*"
+                                      className="hidden"
+                                      onChange={(e) => {
+                                        const f = e.target.files?.[0];
+                                        if (f) handleUploadImage(p.id, f, true);
+                                      }}
+                                    />
+                                  </label>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setManagingProductId(
+                                        managingProductId === p.id ? null : p.id
+                                      )
+                                    }
+                                    className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2 py-1 text-[11px] font-semibold text-slate-200 hover:border-cyan-400/40 hover:text-cyan-300"
+                                    title="Quản lý ảnh & biến thể"
+                                  >
+                                    <Layers className="h-3 w-3" />
+                                    <span>Chi tiết</span>
+                                  </button>
+                                </div>
                               </td>
                               <td className="p-4 text-right">
                                 <div className="inline-flex items-center gap-1.5">

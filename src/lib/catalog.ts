@@ -61,18 +61,24 @@ export async function fetchCatalogProducts(): Promise<{
         stock: v.stock_quantity,
       }));
 
-      const images = (row.product_images ?? []) as {
+      const images = ((row.product_images ?? []) as {
         image_url: string;
         is_primary: boolean;
         sort_order: number;
-      }[];
+      }[]).sort((a, b) => {
+        if (a.is_primary !== b.is_primary) return a.is_primary ? -1 : 1;
+        return (a.sort_order ?? 0) - (b.sort_order ?? 0);
+      });
       const fallbackImage = ALL_MOCK_PRODUCTS.find(
         (m) => m.slug === row.slug
       )?.imageUrl;
-      const primaryImg =
-        images.find((im) => im.is_primary)?.image_url ??
-        images[0]?.image_url ??
-        fallbackImage;
+      const primaryImg = images[0]?.image_url ?? fallbackImage;
+      const galleryImages =
+        images.length > 0
+          ? images.map((im) => im.image_url)
+          : primaryImg
+            ? [primaryImg]
+            : [];
 
       return {
         id: row.id,
@@ -91,10 +97,16 @@ export async function fetchCatalogProducts(): Promise<{
           CATEGORY_GRADIENTS[catName] ??
           "from-cyan-500/30 via-blue-600/20 to-slate-900",
         imageUrl: primaryImg,
+        galleryImages,
         rating: 4.9,
         reviewCount: 24,
         description: row.description ?? "",
-        galleryLabels: ["Góc chính diện", "Cận chi tiết", "Góc nghiêng", "Hộp nguyên seal"],
+        galleryLabels:
+          galleryImages.length > 1
+            ? galleryImages.map((_, idx) =>
+                idx === 0 ? "Ảnh chính" : `Góc chụp ${idx + 1}`
+              )
+            : ["Góc chính diện", "Cận chi tiết", "Góc nghiêng", "Hộp nguyên seal"],
         variants:
           variants.length > 0
             ? variants

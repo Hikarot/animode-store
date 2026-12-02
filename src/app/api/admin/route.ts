@@ -70,7 +70,7 @@ export async function GET() {
   ] = await Promise.all([
     supabase
       .from("products")
-      .select("id, name, slug, scale, category_id, brand_id, categories(name), brands(name), product_variants(id, status, price, stock_quantity)")
+      .select("id, name, slug, scale, description, material, dimensions, release_date_text, category_id, brand_id, categories(name), brands(name), product_variants(id, variant_name, status, price, stock_quantity), product_images(id, image_url, is_primary, sort_order)")
       .order("created_at", { ascending: false }),
     supabase
       .from("orders")
@@ -223,7 +223,22 @@ export async function PATCH(request: Request) {
   }
 
   if (body.action === "CREATE_PRODUCT") {
-    const { name, slug, scale, categoryId, brandId, status, price, stock } = body;
+    const {
+      name,
+      slug,
+      scale,
+      categoryId,
+      brandId,
+      status,
+      price,
+      stock,
+      variantName,
+      description,
+      material,
+      dimensions,
+      releaseDate,
+      imageUrl,
+    } = body;
     const numPrice = Number(price);
     const numStock = Number(stock);
     if (!String(name ?? "").trim() || !Number.isFinite(numPrice) || numPrice < 0 || !Number.isInteger(numStock) || numStock < 0) {
@@ -231,6 +246,9 @@ export async function PATCH(request: Request) {
     }
     if (!["IN_STOCK", "PRE_ORDER", "SOLD_OUT"].includes(String(status))) {
       return NextResponse.json({ error: "Trạng thái sản phẩm không hợp lệ." }, { status: 400 });
+    }
+    if (imageUrl && !isSafeUrl(imageUrl)) {
+      return NextResponse.json({ error: "URL ảnh sản phẩm không hợp lệ." }, { status: 400 });
     }
 
     const { data: prod, error: prodErr } = await supabase
@@ -241,6 +259,10 @@ export async function PATCH(request: Request) {
         scale: String(scale || "1/7").trim(),
         category_id: categoryId || null,
         brand_id: brandId || null,
+        description: description ? String(description).trim() : null,
+        material: material ? String(material).trim() : "PVC / ABS",
+        dimensions: dimensions ? String(dimensions).trim() : null,
+        release_date_text: releaseDate ? String(releaseDate).trim() : null,
         condition: "MISB",
         is_active: true,
       })
@@ -255,7 +277,7 @@ export async function PATCH(request: Request) {
     const { error: varErr } = await supabase.from("product_variants").insert({
       product_id: prod.id,
       sku,
-      variant_name: "Standard Edition",
+      variant_name: String(variantName || "Standard Edition").trim(),
       status,
       price: numPrice,
       deposit_type: "PERCENT",
@@ -267,11 +289,35 @@ export async function PATCH(request: Request) {
       await supabase.from("products").delete().eq("id", prod.id);
       return NextResponse.json({ error: varErr.message }, { status: 400 });
     }
+
+    if (imageUrl && String(imageUrl).trim()) {
+      await supabase.from("product_images").insert({
+        product_id: prod.id,
+        image_url: String(imageUrl).trim(),
+        is_primary: true,
+        sort_order: 0,
+      });
+    }
+
     return NextResponse.json({ ok: true, productId: prod.id });
   }
 
   if (body.action === "UPDATE_PRODUCT") {
-    const { productId, variantId, name, scale, categoryId, brandId, status, price, stock } = body;
+    const {
+      productId,
+      variantId,
+      name,
+      scale,
+      categoryId,
+      brandId,
+      description,
+      material,
+      dimensions,
+      releaseDate,
+      status,
+      price,
+      stock,
+    } = body;
     const numPrice = Number(price);
     const numStock = Number(stock);
     if (!productId || !String(name ?? "").trim() || !Number.isFinite(numPrice) || numPrice < 0 || !Number.isInteger(numStock) || numStock < 0) {
@@ -285,6 +331,10 @@ export async function PATCH(request: Request) {
         scale: String(scale || "1/7").trim(),
         ...(categoryId !== undefined ? { category_id: categoryId || null } : {}),
         ...(brandId !== undefined ? { brand_id: brandId || null } : {}),
+        ...(description !== undefined ? { description: String(description).trim() || null } : {}),
+        ...(material !== undefined ? { material: String(material).trim() || "PVC / ABS" } : {}),
+        ...(dimensions !== undefined ? { dimensions: String(dimensions).trim() || null } : {}),
+        ...(releaseDate !== undefined ? { release_date_text: String(releaseDate).trim() || null } : {}),
       })
       .eq("id", productId);
 
@@ -325,21 +375,108 @@ export async function PATCH(request: Request) {
   }
 
   if (body.action === "SAVE_PRODUCT_IMAGE") {
-    const { productId, imageUrl } = body;
-    if (!isSafeUrl(imageUrl)) {
+    const { productId, imageUrl, isPrimary = true } = body;
+    if (!imageUrl || !isSafeUrl(imageUrl)) {
       return NextResponse.json({ error: "URL ảnh không hợp lệ." }, { status: 400 });
     }
+    if (isPrimary) {
+      await supabase
+        .from("product_images")
+        .update({ is_primary: false })
+        .eq("product_id", productId);
+    }
+    const { error } = await supabase.from("product_images").insert({
+      product_id: productId,
+      image_url: String(imageUrl).trim(),
+      is_primary: Boolean(isPrimary),
+      sort_order: isPrimary ? 0 : 1,
+    });
+    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+    return NextResponse.json({ ok: true });
+  }
+
+  if (body.action === "SET_PRIMARY_IMAGE") {
+    const { productId, imageId } = body;
     await supabase
       .from("product_images")
       .update({ is_primary: false })
       .eq("product_id", productId);
-    const { error } = await supabase.from("product_images").insert({
+    const { error } = await supabase
+      .from("product_images")
+      .update({ is_primary: true, sort_order: 0 })
+      .eq("id", imageId)
+      .eq("product_id", productId);
+    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+    return NextResponse.json({ ok: true });
+  }
+
+  if (body.action === "DELETE_PRODUCT_IMAGE") {
+    const { error } = await supabase
+      .from("product_images")
+      .delete()
+      .eq("id", body.imageId);
+    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+    return NextResponse.json({ ok: true });
+  }
+
+  if (body.action === "CREATE_VARIANT") {
+    const { productId, variantName, status, price, stock } = body;
+    const numPrice = Number(price);
+    const numStock = Number(stock);
+    if (!productId || !String(variantName ?? "").trim() || !Number.isFinite(numPrice) || numPrice < 0 || !Number.isInteger(numStock) || numStock < 0) {
+      return NextResponse.json({ error: "Thông tin biến thể không hợp lệ." }, { status: 400 });
+    }
+    const sku = `AM-${Date.now().toString().slice(-6)}`;
+    const { error } = await supabase.from("product_variants").insert({
       product_id: productId,
-      image_url: imageUrl,
-      is_primary: true,
-      sort_order: 0,
+      sku,
+      variant_name: String(variantName).trim(),
+      status: ["IN_STOCK", "PRE_ORDER", "SOLD_OUT"].includes(String(status)) ? status : "IN_STOCK",
+      price: numPrice,
+      deposit_type: "PERCENT",
+      deposit_value: 30,
+      stock_quantity: numStock,
     });
     if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+    return NextResponse.json({ ok: true });
+  }
+
+  if (body.action === "UPDATE_VARIANT") {
+    const { variantId, variantName, status, price, stock } = body;
+    const numPrice = Number(price);
+    const numStock = Number(stock);
+    if (!variantId || !String(variantName ?? "").trim() || !Number.isFinite(numPrice) || numPrice < 0 || !Number.isInteger(numStock) || numStock < 0) {
+      return NextResponse.json({ error: "Dữ liệu biến thể không hợp lệ." }, { status: 400 });
+    }
+    const { error } = await supabase
+      .from("product_variants")
+      .update({
+        variant_name: String(variantName).trim(),
+        status,
+        price: numPrice,
+        stock_quantity: numStock,
+      })
+      .eq("id", variantId);
+    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+    return NextResponse.json({ ok: true });
+  }
+
+  if (body.action === "DELETE_VARIANT") {
+    const { error } = await supabase
+      .from("product_variants")
+      .delete()
+      .eq("id", body.variantId);
+    if (error) {
+      return NextResponse.json(
+        {
+          error:
+            error.code === "23503"
+              ? "Không thể xóa biến thể đã có trong đơn hàng."
+              : error.message,
+        },
+        { status: 400 }
+      );
+    }
     return NextResponse.json({ ok: true });
   }
 

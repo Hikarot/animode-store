@@ -24,7 +24,8 @@ export function ProductCard({
   onToggleWishlist,
   onQuickAdd,
 }: ProductCardProps) {
-  const defaultVariant = product.variants[0];
+  const defaultVariant =
+    product.variants.find((v) => v.status !== "SOLD_OUT") ?? product.variants[0];
   const isPreOrder = defaultVariant.status === "PRE_ORDER";
   const isSoldOut = defaultVariant.status === "SOLD_OUT";
   const deposit = calcDeposit30(defaultVariant.price);

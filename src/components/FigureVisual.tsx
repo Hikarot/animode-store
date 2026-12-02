@@ -1,4 +1,6 @@
-import React from "react";
+"use client";
+
+import React, { useEffect, useState } from "react";
 import { Sparkles, Box, Layers, ShieldCheck, Car } from "lucide-react";
 import { ProductItem } from "@/data/mockProducts";
 
@@ -24,21 +26,35 @@ export function FigureVisual({
   size = "sm",
   galleryIndex = 0,
 }: FigureVisualProps) {
-  if (product.imageUrl) {
-    const imgTransform = VIEW_STYLES[galleryIndex] ?? VIEW_STYLES[0];
+  const hasRealGallery = Boolean(product.galleryImages && product.galleryImages.length > 1);
+  const activeSrc = hasRealGallery
+    ? product.galleryImages?.[galleryIndex] ?? product.imageUrl
+    : product.imageUrl;
+
+  const [imgError, setImgError] = useState(false);
+
+  useEffect(() => {
+    setImgError(false);
+  }, [activeSrc]);
+
+  if (activeSrc && !imgError) {
+    const imgTransform = hasRealGallery
+      ? VIEW_STYLES[0]
+      : VIEW_STYLES[galleryIndex] ?? VIEW_STYLES[0];
     return (
       <div
         className={`relative overflow-hidden bg-[#0D1017] ${className}`}
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src={product.imageUrl}
+          src={activeSrc}
           alt={label ? `${product.name} — ${label}` : product.name}
+          onError={() => setImgError(true)}
           className={`h-full w-full object-cover transition-all duration-500 ${imgTransform}`}
         />
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#090B10]/70 via-transparent to-transparent" />
 
-        {galleryIndex === 3 && (
+        {!hasRealGallery && galleryIndex === 3 && (
           <div className="pointer-events-none absolute inset-3 flex items-start justify-end rounded-xl border border-cyan-400/35">
             <span className="m-2 flex items-center gap-1 rounded-md bg-emerald-500/90 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-950 shadow">
               <ShieldCheck className="h-3 w-3" />
