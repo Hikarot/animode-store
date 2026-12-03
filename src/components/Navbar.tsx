@@ -13,6 +13,7 @@ import {
   LogIn,
   Menu,
   X,
+  LayoutGrid,
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
 
@@ -99,9 +100,10 @@ export function Navbar({
         <nav className="flex items-center gap-1.5 sm:gap-2">
           <Link
             href="/products"
-            className="hidden rounded-lg px-3 py-2 text-sm font-medium text-slate-300 transition hover:bg-white/5 hover:text-white lg:block"
+            className="hidden items-center gap-1.5 rounded-xl border border-white/10 bg-[#121620] px-3 py-2 text-xs font-medium text-slate-200 transition hover:border-cyan-500/40 hover:text-cyan-300 lg:flex"
           >
-            Sản phẩm
+            <LayoutGrid className="h-4 w-4 text-cyan-400" />
+            <span>Sản phẩm</span>
           </Link>
 
           {userRole === "ADMIN" && (

@@ -56,12 +56,14 @@ export default function CheckoutPage() {
     const supabase = createClient();
     supabase
       .from("profiles")
-      .select("full_name, phone")
+      .select("full_name, phone, default_address")
       .eq("id", userId)
       .single()
       .then(({ data }) => {
         if (data?.full_name) setFullName((prev) => prev || data.full_name);
         if (data?.phone) setPhone((prev) => prev || data.phone);
+        const defAddr = (data?.default_address as { address?: string } | null)?.address;
+        if (defAddr) setAddress((prev) => prev || defAddr);
       });
   }, [userId]);
 

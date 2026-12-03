@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { SlidersHorizontal, RotateCcw } from "lucide-react";
+import { SlidersHorizontal, RotateCcw, ChevronDown, Check } from "lucide-react";
 import {
   CATEGORIES,
   BRANDS,
@@ -12,6 +12,102 @@ import { useStore } from "@/context/StoreContext";
 import { Navbar } from "@/components/Navbar";
 import { ProductCard } from "@/components/ProductCard";
 import { CartDrawer } from "@/components/CartDrawer";
+
+interface SelectOption {
+  value: string;
+  label: string;
+}
+
+function DarkGlassSelect({
+  value,
+  onChange,
+  options,
+  ariaLabel,
+  className = "",
+}: {
+  value: string;
+  onChange: (val: string) => void;
+  options: SelectOption[];
+  ariaLabel: string;
+  className?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const selected = options.find((o) => o.value === value) ?? options[0];
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (!containerRef.current?.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
+  return (
+    <div ref={containerRef} className={`relative ${className}`}>
+      <button
+        type="button"
+        aria-label={ariaLabel}
+        aria-expanded={open}
+        aria-haspopup="listbox"
+        onClick={() => setOpen((o) => !o)}
+        className={`flex w-full items-center justify-between gap-2 rounded-xl border px-3.5 py-2 text-xs font-medium transition ${
+          open
+            ? "border-cyan-400 bg-[#161B28] text-white shadow-[0_0_20px_-6px_rgba(6,182,212,0.5)]"
+            : "border-white/10 bg-[#121620] text-slate-200 hover:border-cyan-500/40 hover:text-white"
+        }`}
+      >
+        <span className="truncate">{selected?.label}</span>
+        <ChevronDown
+          className={`h-3.5 w-3.5 shrink-0 text-cyan-400 transition-transform ${
+            open ? "rotate-180" : ""
+          }`}
+        />
+      </button>
+
+      {open && (
+        <ul
+          role="listbox"
+          aria-label={ariaLabel}
+          className="absolute right-0 z-30 mt-1.5 max-h-64 w-full min-w-[200px] overflow-y-auto rounded-xl border border-cyan-500/30 bg-[#121620]/95 p-1.5 shadow-[0_18px_45px_-10px_rgba(0,0,0,0.85)] backdrop-blur-xl"
+        >
+          {options.map((opt) => {
+            const active = opt.value === value;
+            return (
+              <li key={opt.value} role="option" aria-selected={active}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onChange(opt.value);
+                    setOpen(false);
+                  }}
+                  className={`flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-xs transition ${
+                    active
+                      ? "bg-cyan-500/20 font-semibold text-cyan-300"
+                      : "text-slate-300 hover:bg-white/[0.06] hover:text-white"
+                  }`}
+                >
+                  <span className="truncate">{opt.label}</span>
+                  {active && <Check className="h-3.5 w-3.5 shrink-0 text-cyan-400" />}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
 
 export default function ProductsCatalogPage() {
   const router = useRouter();
@@ -115,23 +211,25 @@ export default function ProductsCatalogPage() {
           </div>
 
           <div className="flex items-center gap-3">
-            <select
+            <DarkGlassSelect
+              ariaLabel="Sắp xếp sản phẩm"
               value={sortBy}
-              onChange={(e) =>
-                setSortBy(e.target.value as "NEWEST" | "PRICE_ASC" | "PRICE_DESC")
+              onChange={(val) =>
+                setSortBy(val as "NEWEST" | "PRICE_ASC" | "PRICE_DESC")
               }
-              className="rounded-xl border border-white/10 bg-[#121620] px-3.5 py-2 text-xs font-medium text-slate-200 focus:border-cyan-500 focus:outline-none"
-            >
-              <option value="NEWEST">Sắp xếp: Nổi bật nhất</option>
-              <option value="PRICE_ASC">Giá: Thấp → Cao</option>
-              <option value="PRICE_DESC">Giá: Cao → Thấp</option>
-            </select>
+              options={[
+                { value: "NEWEST", label: "Sắp xếp: Nổi bật nhất" },
+                { value: "PRICE_ASC", label: "Giá: Thấp → Cao" },
+                { value: "PRICE_DESC", label: "Giá: Cao → Thấp" },
+              ]}
+              className="min-w-[210px]"
+            />
           </div>
         </div>
 
         <div className="grid gap-8 lg:grid-cols-12">
           {/* Sidebar Filter */}
-          <aside className="space-y-6 rounded-2xl border border-white/[0.08] bg-[#121620] p-5 lg:col-span-3 lg:self-start">
+          <aside className="space-y-6 rounded-2xl border border-white/[0.08] bg-[#121620] p-5 lg:sticky lg:top-28 lg:col-span-3 lg:max-h-[calc(100vh-8rem)] lg:self-start lg:overflow-y-auto">
             <div className="flex items-center justify-between">
               <span className="flex items-center gap-2 font-display text-sm font-bold text-white">
                 <SlidersHorizontal className="h-4 w-4 text-cyan-400" />
@@ -247,18 +345,15 @@ export default function ProductsCatalogPage() {
               <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                 Hãng sản xuất
               </p>
-              <select
+              <DarkGlassSelect
+                ariaLabel="Lọc theo hãng sản xuất"
                 value={brandFilter}
-                onChange={(e) => setBrandFilter(e.target.value)}
-                className="w-full rounded-xl border border-white/10 bg-[#090B10] px-3 py-2 text-xs text-slate-200 focus:border-cyan-500 focus:outline-none"
-              >
-                <option value="ALL">Tất cả các hãng</option>
-                {BRANDS.map((b) => (
-                  <option key={b} value={b}>
-                    {b}
-                  </option>
-                ))}
-              </select>
+                onChange={setBrandFilter}
+                options={[
+                  { value: "ALL", label: "Tất cả các hãng" },
+                  ...BRANDS.map((b) => ({ value: b, label: b })),
+                ]}
+              />
             </div>
           </aside>
 

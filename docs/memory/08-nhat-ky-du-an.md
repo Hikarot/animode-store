@@ -15,8 +15,25 @@
 | **ADR-005** | 2026-11-30 | Chốt thông tin GĐ 1: Thương hiệu **AniMode**, cọc Pre-order mặc định **30%**, màu nhấn **Cyan Neon (`#06B6D4`)**. | Hoàn tất Cổng Giai đoạn 1, đủ điều kiện sang Giai đoạn 2 (SRS & Sitemap). |
 | **ADR-006** | 2026-11-30 | Bổ sung Sitemap đầy đủ theo góp ý: `/cart`, `/wishlist`, `/vouchers`, `/auth/*` cho User; `/admin/users`, `/admin/banners`, `/admin/vouchers`, `/admin/reviews` cho Admin. | Đồng bộ SRS v1.1 và bổ sung 5 bảng DB (`wishlists`, `vouchers`, `user_vouchers`, `banners`, `reviews`). |
 | **ADR-007** | 2026-11-30 | Chỉ bán hàng cho người dùng đã đăng ký tài khoản (bỏ tra cứu khách vãng lai `/orders/track`). | Quản lý chặt công nợ cọc Pre-order, đơn hàng gắn `user_id NOT NULL`, tránh đặt ảo/bùng đơn. |
+| **ADR-008** | 2026-12-01 | Kiểm thử toàn diện 3 vai trò (**Playwright**, **Selenium**, **WebDriverIO**) & vá **Phương án B + Phương án 2** (commit `2ca4f26`). | Vá bảo mật (`is_locked`, gỡ lộ UUID/SQL ở `/admin`, `middleware.ts`), logic Voucher/Tồn kho nguyên tử/VietQR Checkout, và hoàn thiện Admin CRUD. |
+| **ADR-009** | 2026-12-02 | Nâng cấp quản lý **Thư viện nhiều ảnh (`galleryImages`) & nhiều Biến thể** cho từng sản phẩm (commit `2bb4714`). | Hỗ trợ xem thumbnail, đặt ảnh chính, thêm/xóa nhiều ảnh & biến thể; nâng catalog lên **54 sản phẩm có ảnh 3D Studio thật** (kèm `seed_7_new_products.sql`, `seed_2_new_products.sql`). |
+| **ADR-010** | 2026-12-02 | Thay Hero tĩnh bằng **Animated Dark Tech-HUD Banner** (`3s` auto-slide, ảnh `4:5 object-contain` không cắt đầu) + Kệ **16 mẫu** trên Trang chủ. | Tối ưu trải nghiệm hình ảnh động mượt 60fps bằng React + CSS Motion, đồng bộ viền nút `Sản phẩm` trên Navbar. |
+| **ADR-011** | 2026-12-02 | Trang `/products` dùng **Sticky Filter Sidebar** (`overflow-x: clip` + `lg:sticky`) và **DarkGlassSelect** custom dropdown. | Khắc phục lỗi cột lọc không trượt theo khi cuộn và popup `<select>` nền xám mặc định của trình duyệt. |
+| **ADR-012** | 2026-12-02 | Thiết kế lại Trang Cá Nhân (`/account`) theo kiểu **Floating Frosted-Glass Collapsible Sidebar + Bento Workspace** + `PATCH /api/account`. | Có nút thu gọn `<`, chuông thông báo, tìm kiếm nội bộ, Hạng Collector, Tủ Kính Sưu Tầm, Lịch Phát Hành, sửa Hồ sơ & Địa chỉ mặc định (tự điền sang `/checkout`). |
+| **ADR-013** | 2026-12-03 | Nâng cấp **Admin Dashboard V25**: **Slim Floating Icon Rail**, **Top Glass Command Bar**, **Master–Detail Split View** & **Bottom Quick-Dock**. | Tăng tốc độ duyệt đơn hàng/công nợ với phiếu chi tiết bên phải, KPI tỷ lệ thu thực tế, và giữ nguyên 100% CRUD 8 phân hệ. |
 
 ---
 
 ## Nhật Ký Phiên Làm Việc
-- **2026-12-01:** Hoàn thành kết nối Supabase thật (Auth, Catalog, Checkout tách đơn, Account, Admin 7 phân hệ, Storage Upload ảnh), pass kiểm thử E2E (`AM-IS-3180`, `AM-PO-1520`), đẩy lên GitHub (`Hikarot/animode-store`) và **Deploy Production thành công lên Vercel**!
+- **2026-12-01:**
+  - Hoàn thành kết nối Supabase thật (Auth, Catalog, Checkout tách đơn, Account, Admin phân hệ, Storage Upload ảnh), đẩy lên GitHub (`Hikarot/animode-store`) và **Deploy Production thành công lên Vercel**.
+  - Chạy kiểm thử toàn diện bằng **Playwright**, **Selenium**, **WebDriverIO**; triển khai **Phương án B** & **Phương án 2** vá triệt để bảo mật (`is_locked`, `middleware.ts`, `api/reviews`), VietQR thật trên `/checkout`, hoàn kho khi hủy đơn, trừ kho nguyên tử, và commit/push (`2ca4f26`).
+- **2026-12-02:**
+  - Nâng cấp thư viện nhiều ảnh & biến thể trên Storefront + Admin (`2bb4714`), tạo thêm ảnh 3D Studio đạt **54 sản phẩm có ảnh thật** (`seed_7_new_products.sql` đã chạy trên Supabase; `seed_2_new_products.sql` sẵn sàng cho Levi Resin & Yor Scale).
+  - Thay Hero cũ bằng **AnimatedHudBanner** (tự chuyển `3s`, khung dọc `4:5 object-contain`), giới hạn Kệ Trang chủ 16 sản phẩm + nút Xem thêm, đồng bộ viền Navbar (`Sản phẩm`).
+  - Nâng cấp `/products` với **Sticky Sidebar** (`overflow-x: clip`) và **DarkGlassSelect** dropdown.
+  - Thiết kế lại `/account` theo **Floating Collapsible Sidebar + Bento Workspace** + `/api/account`.
+  - Bổ sung `NEXT_DIST_DIR` trong `next.config.ts` để kiểm tra build tách biệt (`.next-check`) không ghi đè `.next` của `npm run dev`.
+- **2026-12-03 – 2026-12-04:**
+  - Nâng cấp **Admin Dashboard V25** (Slim Icon Rail, Command Search, Chuông thông báo, Master–Detail Split View cho Đơn hàng, Bottom Floating Quick-Dock) và kiểm tra TypeScript + Build tách biệt pass 100%.
+  - Cập nhật đồng bộ nhật ký dự án tại `docs/memory/08-nhat-ky-du-an.md` và `docs/memory/03-viec-can-lam.md`.

@@ -14,7 +14,7 @@ body {
   background-color: var(--bg-primary);
   color: #f8fafc;
   font-family: var(--font-inter), system-ui, -apple-system, sans-serif;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 h1, h2, h3, h4, .font-display {
@@ -50,4 +50,65 @@ h1, h2, h3, h4, .font-display {
 }
 ::-webkit-scrollbar-thumb:hover {
   background: #06b6d4;
+}
+
+@keyframes hud-sweep {
+  0% {
+    transform: translateX(-120%) skewX(-20deg);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.45;
+  }
+  45% {
+    transform: translateX(220%) skewX(-20deg);
+    opacity: 0;
+  }
+  100% {
+    transform: translateX(220%) skewX(-20deg);
+    opacity: 0;
+  }
+}
+
+@keyframes hud-kenburns {
+  0% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  100% {
+    transform: scale(1.07) translate3d(-1%, -1%, 0);
+  }
+}
+
+@keyframes hud-spin-slow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes hud-progress {
+  from {
+    width: 0%;
+  }
+  to {
+    width: 100%;
+  }
+}
+
+.animate-hud-sweep {
+  animation: hud-sweep 6s ease-in-out infinite;
+}
+
+.animate-hud-kenburns {
+  animation: hud-kenburns 8s ease-out forwards;
+}
+
+.animate-hud-spin-slow {
+  animation: hud-spin-slow 24s linear infinite;
+}
+
+.animate-hud-progress {
+  animation: hud-progress 3s linear forwards;
 }

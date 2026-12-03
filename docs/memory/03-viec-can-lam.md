@@ -63,8 +63,8 @@
 
 ## Giai đoạn 5: Kiểm thử & Nghiệm thu *(QA/QC, Dev)*
 - [x] `P0` Chạy test E2E luồng thật trên `http://localhost:3000` + Supabase: Live Catalog, Đăng ký/Đăng nhập, Giỏ hàng tách đơn (`AM-IS-3180` & `AM-PO-1520`), Checkout VietQR & Theo dõi công nợ `/account`.
-- [ ] `P0` Test Responsive trên Mobile (iOS Safari, Android Chrome) & Desktop (Chrome, Edge).
-- [ ] `P0` Kiểm tra bảo mật: Row Level Security (RLS) trên Supabase, phân quyền API Admin, validate dữ liệu đầu vào.
+- [x] `P0` Test Responsive trên Mobile (`390x844`) & Desktop bằng Playwright + Selenium (đã vá lỗi tràn ngang Trang chủ & bổ sung Mobile menu/Admin tabs).
+- [x] `P0` Kiểm tra bảo mật & nghiệp vụ toàn diện (WebDriverIO + Selenium): thực thi `is_locked`, bảo vệ `middleware.ts`, ẩn SQL/UUID ở `/admin`, trừ kho nguyên tử & hoàn kho khi hủy đơn, validate Voucher & Reviews qua API.
 - [ ] `P0` Chủ dự án chạy UAT trực tiếp và ký nghiệm thu.
 - **Cổng qua Giai đoạn 6:** 0 bug Critical/High, UAT đạt.
 
