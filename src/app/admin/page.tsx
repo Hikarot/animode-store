@@ -38,6 +38,7 @@ import { ALL_MOCK_PRODUCTS, formatVND, calcDeposit30 } from "@/data/mockProducts
 import { createClient } from "@/lib/supabase/client";
 import { ChatProductContext } from "@/lib/chatContext";
 import { AdminAccountMenu } from "@/components/AdminAccountMenu";
+import { useStore } from "@/context/StoreContext";
 
 type AdminTab =
   | "DASHBOARD"
@@ -159,6 +160,7 @@ interface AdminData {
 }
 
 export default function AdminDashboardPage() {
+  const { refreshStorefrontData } = useStore();
   const [activeTab, setActiveTab] = useState<AdminTab>("DASHBOARD");
   const [loading, setLoading] = useState(true);
   const [authError, setAuthError] = useState<{
@@ -309,6 +311,7 @@ export default function AdminDashboardPage() {
         text: json.note ?? "Đã cập nhật thành công.",
       });
       await loadAdminData();
+      refreshStorefrontData();
       return true;
     } catch {
       setActionFeedback({ type: "error", text: "Lỗi kết nối máy chủ." });

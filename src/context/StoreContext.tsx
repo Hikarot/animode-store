@@ -1,6 +1,7 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import {
   ALL_MOCK_PRODUCTS,
   ProductItem,
@@ -101,12 +102,14 @@ interface StoreContextType {
   chatProductContext: ChatProductContext | null;
   setChatProductContext: (ctx: ChatProductContext | null) => void;
   openChatWithProduct: (ctx?: ChatProductContext | null) => void;
+  refreshStorefrontData: () => Promise<void>;
 }
 
 const StoreContext = createContext<StoreContextType | null>(null);
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const supabase = createClient();
+  const pathname = usePathname();
 
   const [products, setProducts] = useState<ProductItem[]>(ALL_MOCK_PRODUCTS);
   const [banners, setBanners] = useState<BannerItem[]>([]);
@@ -170,29 +173,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }
   }, [wishlist, cartHydrated]);
 
-  useEffect(() => {
-    // 1. Sync Auth session from Supabase
-    supabase.auth.getUser().then(({ data }) => {
-      if (data.user) {
-        setUserId(data.user.id);
-        setUserEmail(data.user.email ?? "");
-      }
-    });
-
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((event, session) => {
-      setUserId(session?.user?.id ?? null);
-      setUserEmail(session?.user?.email ?? "");
-      if (event === "SIGNED_OUT" || !session?.user) {
-        setUserRole("CUSTOMER");
-        setWishlist([]);
-        setSavedVouchers([]);
-        setAppliedVoucherCode(null);
-      }
-    });
-
-    // 2. Load real active vouchers from Supabase
+  const refreshStorefrontData = useCallback(async () => {
+    // Load real active vouchers from Supabase
     supabase
       .from("vouchers")
       .select("*")
@@ -215,13 +197,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         }
       });
 
-    // 3. Load real products from Supabase (fallback to MOCK_PRODUCTS if not seeded yet)
+    // Load real active products from Supabase
     fetchCatalogProducts().then(({ products: dbProducts, source }) => {
       setProducts(dbProducts);
       setCatalogSource(source);
     });
 
-    // 4. Load real active banners from Supabase
+    // Load real active banners from Supabase
     supabase
       .from("banners")
       .select("id, title, subtitle, image_url, link_url, position")
@@ -233,9 +215,40 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         }
         setBannersLoaded(true);
       });
+  }, [supabase]);
+
+  useEffect(() => {
+    // 1. Sync Auth session from Supabase
+    supabase.auth.getUser().then(({ data }) => {
+      if (data.user) {
+        setUserId(data.user.id);
+        setUserEmail(data.user.email ?? "");
+      }
+    });
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      setUserId(session?.user?.id ?? null);
+      setUserEmail(session?.user?.email ?? "");
+      if (event === "SIGNED_OUT" || !session?.user) {
+        setUserRole("CUSTOMER");
+        setWishlist([]);
+        setSavedVouchers([]);
+        setAppliedVoucherCode(null);
+      }
+    });
+
+    refreshStorefrontData();
 
     return () => subscription.unsubscribe();
-  }, [supabase]);
+  }, [supabase, refreshStorefrontData]);
+
+  useEffect(() => {
+    if (pathname === "/" || pathname === "/products" || pathname === "/vouchers") {
+      refreshStorefrontData();
+    }
+  }, [pathname, refreshStorefrontData]);
 
   // 5. Sync profile role, wishlists & saved vouchers from Supabase when logged in
   useEffect(() => {
@@ -433,6 +446,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         chatProductContext,
         setChatProductContext,
         openChatWithProduct,
+        refreshStorefrontData,
       }}
     >
       {children}
