@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -14,6 +14,9 @@ import {
   Menu,
   X,
   LayoutGrid,
+  ChevronDown,
+  UserCog,
+  LogOut,
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
 
@@ -33,10 +36,37 @@ export function Navbar({
   onSearchChange,
 }: NavbarProps) {
   const router = useRouter();
-  const { isLoggedIn, userEmail, userRole } = useStore();
+  const { isLoggedIn, userEmail, userRole, logout } = useStore();
   const displayName = userEmail ? userEmail.split("@")[0] : "Tài khoản";
   const [localSearch, setLocalSearch] = useState("");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [adminMenuOpen, setAdminMenuOpen] = useState(false);
+  const adminMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!adminMenuOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (!adminMenuRef.current?.contains(e.target as Node)) {
+        setAdminMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setAdminMenuOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [adminMenuOpen]);
+
+  const handleAdminLogout = async () => {
+    setAdminMenuOpen(false);
+    setMobileMenuOpen(false);
+    await logout();
+    router.push("/auth/login");
+  };
 
   const effectiveQuery = onSearchChange ? (searchQuery ?? "") : localSearch;
   const handleInputChange = (val: string) => {
@@ -58,12 +88,12 @@ export function Navbar({
   return (
     <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-[#090B10]/85 backdrop-blur-xl">
       {/* Top Announcement Strip */}
-      <div className="border-b border-white/[0.05] bg-gradient-to-r from-cyan-500/10 via-transparent to-amber-500/10 px-4 py-1.5 text-center text-xs text-slate-300">
+      <div className="truncate border-b border-white/[0.05] bg-gradient-to-r from-cyan-500/10 via-transparent to-amber-500/10 px-3 py-1 text-center text-[11px] text-slate-300 sm:whitespace-normal sm:px-4 sm:py-1.5 sm:text-xs">
         <span className="font-medium text-cyan-400">AniMode Pre-order:</span>{" "}
-        Đặt cọc đồng nhất <strong className="text-white">30%</strong> giữ slot chính hãng • Miễn phí vận chuyển đơn có sẵn từ 2.000.000đ
+        Cọc <strong className="text-white">30%</strong> giữ slot chính hãng • Freeship từ 2tr
       </div>
 
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-3 sm:gap-4 sm:px-6 sm:py-3.5">
         {/* Brand Logo */}
         <Link href="/" className="group flex shrink-0 items-center gap-2.5">
           <div className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-xl border border-cyan-400/35 bg-[#121620] p-1 shadow-[0_0_20px_rgba(6,182,212,0.35)] transition-transform group-hover:scale-105">
@@ -109,63 +139,125 @@ export function Navbar({
           {userRole === "ADMIN" && (
             <Link
               href="/admin"
-              className="hidden items-center gap-1 rounded-lg border border-purple-500/30 bg-purple-500/10 px-2.5 py-1.5 text-xs font-semibold text-purple-300 transition hover:bg-purple-500/20 xl:flex"
+              className="flex items-center gap-1 rounded-xl border border-purple-500/30 bg-purple-500/10 px-2.5 py-2 text-xs font-semibold text-purple-300 transition hover:bg-purple-500/20 sm:px-3"
             >
               <LayoutDashboard className="h-3.5 w-3.5" />
-              <span>Quản trị</span>
+              <span className="hidden sm:inline">Quản trị</span>
             </Link>
           )}
 
-          <Link
-            href="/vouchers"
-            title="Kho Voucher"
-            className="hidden items-center gap-1.5 rounded-xl border border-white/10 bg-[#121620] px-3 py-2 text-xs font-medium text-slate-200 transition hover:border-cyan-500/40 hover:text-cyan-300 sm:flex"
-          >
-            <Ticket className="h-4 w-4 text-cyan-400" />
-            <span>Voucher</span>
-          </Link>
+          {userRole !== "ADMIN" && (
+            <Link
+              href="/vouchers"
+              title="Kho Voucher"
+              className="hidden items-center gap-1.5 rounded-xl border border-white/10 bg-[#121620] px-3 py-2 text-xs font-medium text-slate-200 transition hover:border-cyan-500/40 hover:text-cyan-300 sm:flex"
+            >
+              <Ticket className="h-4 w-4 text-cyan-400" />
+              <span>Voucher</span>
+            </Link>
+          )}
 
-          <Link
-            href="/wishlist"
-            title="Yêu thích"
-            className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-[#121620] text-slate-200 transition hover:border-rose-500/40 hover:text-rose-400"
-          >
-            <Heart className="h-4 w-4" />
-            {wishlistCount > 0 && (
-              <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white">
-                {wishlistCount}
+          {userRole !== "ADMIN" && (
+            <Link
+              href="/wishlist"
+              title="Yêu thích"
+              className="relative hidden h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-[#121620] text-slate-200 transition hover:border-rose-500/40 hover:text-rose-400 sm:flex"
+            >
+              <Heart className="h-4 w-4" />
+              {wishlistCount > 0 && (
+                <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white">
+                  {wishlistCount}
+                </span>
+              )}
+            </Link>
+          )}
+
+          {userRole !== "ADMIN" && (
+            <button
+              type="button"
+              onClick={onOpenCart}
+              className="relative flex items-center gap-1.5 rounded-xl border border-cyan-500/30 bg-cyan-500/10 px-2.5 py-2 text-sm font-semibold text-cyan-300 transition hover:bg-cyan-500/20 sm:gap-2 sm:px-3.5"
+            >
+              <ShoppingBag className="h-4 w-4" />
+              <span className="hidden sm:inline">Giỏ hàng</span>
+              <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-cyan-400 px-1.5 text-xs font-bold text-slate-950 tabular-nums">
+                {cartCount}
               </span>
-            )}
-          </Link>
-
-          <button
-            type="button"
-            onClick={onOpenCart}
-            className="relative flex items-center gap-2 rounded-xl border border-cyan-500/30 bg-cyan-500/10 px-3.5 py-2 text-sm font-semibold text-cyan-300 transition hover:bg-cyan-500/20"
-          >
-            <ShoppingBag className="h-4 w-4" />
-            <span className="hidden sm:inline">Giỏ hàng</span>
-            <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-cyan-400 px-1.5 text-xs font-bold text-slate-950 tabular-nums">
-              {cartCount}
-            </span>
-          </button>
+            </button>
+          )}
 
           {isLoggedIn ? (
-            <Link
-              href="/account"
-              title="Tài khoản của bạn"
-              className="flex items-center gap-2 rounded-xl border border-white/15 bg-[#121620] px-3 py-2 text-xs font-semibold text-slate-100 transition hover:border-cyan-500/40 hover:text-cyan-300"
-            >
-              <User className="h-4 w-4 text-cyan-400" />
-              <span className="hidden max-w-[90px] truncate sm:inline">
-                {displayName}
-              </span>
-            </Link>
+            userRole === "ADMIN" ? (
+              <div ref={adminMenuRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => setAdminMenuOpen((o) => !o)}
+                  aria-expanded={adminMenuOpen}
+                  aria-haspopup="menu"
+                  className="flex items-center gap-1.5 rounded-xl border border-cyan-500/35 bg-[#121620] px-2.5 py-2 text-xs font-semibold text-cyan-300 transition hover:border-cyan-400 sm:px-3"
+                >
+                  <UserCog className="h-4 w-4" />
+                  <span className="hidden max-w-[90px] truncate sm:inline">
+                    {displayName}
+                  </span>
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 transition-transform ${
+                      adminMenuOpen ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
+                {adminMenuOpen && (
+                  <div
+                    role="menu"
+                    className="absolute right-0 top-12 z-50 w-52 rounded-2xl border border-cyan-500/30 bg-[#121620]/95 p-1.5 text-xs shadow-2xl backdrop-blur-xl"
+                  >
+                    <Link
+                      href="/admin"
+                      onClick={() => setAdminMenuOpen(false)}
+                      role="menuitem"
+                      className="flex items-center gap-2 rounded-xl px-3 py-2 font-semibold text-slate-200 hover:bg-cyan-500/15 hover:text-cyan-300"
+                    >
+                      <LayoutDashboard className="h-3.5 w-3.5 text-cyan-400" />
+                      <span>Trang quản trị</span>
+                    </Link>
+                    <Link
+                      href="/admin/profile"
+                      onClick={() => setAdminMenuOpen(false)}
+                      role="menuitem"
+                      className="flex items-center gap-2 rounded-xl px-3 py-2 font-semibold text-slate-200 hover:bg-cyan-500/15 hover:text-cyan-300"
+                    >
+                      <UserCog className="h-3.5 w-3.5 text-cyan-400" />
+                      <span>Hồ sơ Admin</span>
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={handleAdminLogout}
+                      role="menuitem"
+                      className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left font-semibold text-rose-300 hover:bg-rose-500/15"
+                    >
+                      <LogOut className="h-3.5 w-3.5" />
+                      <span>Đăng xuất</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <Link
+                href="/account"
+                title="Tài khoản của bạn"
+                className="flex items-center gap-2 rounded-xl border border-white/15 bg-[#121620] px-2.5 py-2 text-xs font-semibold text-slate-100 transition hover:border-cyan-500/40 hover:text-cyan-300 sm:px-3"
+              >
+                <User className="h-4 w-4 text-cyan-400" />
+                <span className="hidden max-w-[90px] truncate sm:inline">
+                  {displayName}
+                </span>
+              </Link>
+            )
           ) : (
             <div className="flex items-center gap-1.5">
               <Link
                 href="/auth/login"
-                className="flex items-center gap-1.5 rounded-xl border border-white/15 bg-[#121620] px-3 py-2 text-xs font-semibold text-slate-200 transition hover:border-cyan-500/40 hover:text-white"
+                className="flex items-center gap-1.5 rounded-xl border border-white/15 bg-[#121620] px-2.5 py-2 text-xs font-semibold text-slate-200 transition hover:border-cyan-500/40 hover:text-white sm:px-3"
               >
                 <LogIn className="h-3.5 w-3.5 text-cyan-400 sm:hidden" />
                 <span>Đăng nhập</span>
@@ -211,28 +303,51 @@ export function Navbar({
             >
               Sản phẩm
             </Link>
-            <Link
-              href="/vouchers"
-              onClick={() => setMobileMenuOpen(false)}
-              className="rounded-xl border border-white/10 bg-[#121620] px-3 py-2.5 text-cyan-300"
-            >
-              Kho Voucher
-            </Link>
-            <Link
-              href="/wishlist"
-              onClick={() => setMobileMenuOpen(false)}
-              className="rounded-xl border border-white/10 bg-[#121620] px-3 py-2.5 text-slate-200"
-            >
-              Yêu thích ({wishlistCount})
-            </Link>
+            {userRole !== "ADMIN" && (
+              <>
+                <Link
+                  href="/vouchers"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="rounded-xl border border-white/10 bg-[#121620] px-3 py-2.5 text-cyan-300"
+                >
+                  Kho Voucher
+                </Link>
+                <Link
+                  href="/wishlist"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="rounded-xl border border-white/10 bg-[#121620] px-3 py-2.5 text-slate-200"
+                >
+                  Yêu thích ({wishlistCount})
+                </Link>
+              </>
+            )}
             {isLoggedIn ? (
-              <Link
-                href="/account"
-                onClick={() => setMobileMenuOpen(false)}
-                className="rounded-xl border border-white/10 bg-[#121620] px-3 py-2.5 text-slate-200"
-              >
-                Tài khoản
-              </Link>
+              userRole === "ADMIN" ? (
+                <>
+                  <Link
+                    href="/admin/profile"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="rounded-xl border border-cyan-500/30 bg-cyan-500/10 px-3 py-2.5 text-cyan-300"
+                  >
+                    Hồ sơ Admin
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={handleAdminLogout}
+                    className="col-span-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2.5 text-center text-rose-300"
+                  >
+                    Đăng xuất
+                  </button>
+                </>
+              ) : (
+                <Link
+                  href="/account"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="rounded-xl border border-white/10 bg-[#121620] px-3 py-2.5 text-slate-200"
+                >
+                  Tài khoản
+                </Link>
+              )
             ) : (
               <Link
                 href="/auth/login?mode=register"

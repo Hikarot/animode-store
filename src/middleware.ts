@@ -37,7 +37,9 @@ export async function middleware(request: NextRequest) {
   const isProtected =
     pathname.startsWith("/admin") ||
     pathname.startsWith("/account") ||
-    pathname.startsWith("/checkout");
+    pathname.startsWith("/cart") ||
+    pathname.startsWith("/checkout") ||
+    pathname.startsWith("/wishlist");
 
   if (!user && (pathname.startsWith("/admin") || pathname.startsWith("/account"))) {
     const loginUrl = request.nextUrl.clone();
@@ -69,6 +71,23 @@ export async function middleware(request: NextRequest) {
       const homeUrl = request.nextUrl.clone();
       homeUrl.pathname = "/";
       return NextResponse.redirect(homeUrl);
+    }
+
+    if (profile?.role === "ADMIN") {
+      if (pathname.startsWith("/account")) {
+        const adminProfileUrl = request.nextUrl.clone();
+        adminProfileUrl.pathname = "/admin/profile";
+        return NextResponse.redirect(adminProfileUrl);
+      }
+      if (
+        pathname.startsWith("/cart") ||
+        pathname.startsWith("/checkout") ||
+        pathname.startsWith("/wishlist")
+      ) {
+        const adminUrl = request.nextUrl.clone();
+        adminUrl.pathname = "/admin";
+        return NextResponse.redirect(adminUrl);
+      }
     }
   }
 

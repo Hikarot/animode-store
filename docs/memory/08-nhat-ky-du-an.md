@@ -21,6 +21,7 @@
 | **ADR-011** | 2026-12-02 | Trang `/products` dùng **Sticky Filter Sidebar** (`overflow-x: clip` + `lg:sticky`) và **DarkGlassSelect** custom dropdown. | Khắc phục lỗi cột lọc không trượt theo khi cuộn và popup `<select>` nền xám mặc định của trình duyệt. |
 | **ADR-012** | 2026-12-02 | Thiết kế lại Trang Cá Nhân (`/account`) theo kiểu **Floating Frosted-Glass Collapsible Sidebar + Bento Workspace** + `PATCH /api/account`. | Có nút thu gọn `<`, chuông thông báo, tìm kiếm nội bộ, Hạng Collector, Tủ Kính Sưu Tầm, Lịch Phát Hành, sửa Hồ sơ & Địa chỉ mặc định (tự điền sang `/checkout`). |
 | **ADR-013** | 2026-12-03 | Nâng cấp **Admin Dashboard V25**: **Slim Floating Icon Rail**, **Top Glass Command Bar**, **Master–Detail Split View** & **Bottom Quick-Dock**. | Tăng tốc độ duyệt đơn hàng/công nợ với phiếu chi tiết bên phải, KPI tỷ lệ thu thực tế, và giữ nguyên 100% CRUD 8 phân hệ. |
+| **ADR-014** | 2026-12-08 | Triển khai **Phương án A**: Live Chat Người mua ↔ Shop (`support_messages`), tối ưu **Mobile UI** (`< 640px` & `< lg`), đổi redirect sau đăng nhập về `/`, và **khóa quyền đặt hàng của Admin** ở cả UI & API (`403`). | Hoàn thiện trải nghiệm hỗ trợ trực tiếp theo thời gian thực (polling 5s), khắc phục lỗi chật chội Navbar/bộ lọc trên mobile và tách biệt rõ vai trò Admin với người mua. |
 
 ---
 
@@ -37,3 +38,23 @@
 - **2026-12-03 – 2026-12-04:**
   - Nâng cấp **Admin Dashboard V25** (Slim Icon Rail, Command Search, Chuông thông báo, Master–Detail Split View cho Đơn hàng, Bottom Floating Quick-Dock) và kiểm tra TypeScript + Build tách biệt pass 100%.
   - Cập nhật đồng bộ nhật ký dự án tại `docs/memory/08-nhat-ky-du-an.md` và `docs/memory/03-viec-can-lam.md`.
+- **2026-12-08:**
+  - Hoàn thành **Phương án A** (4 hạng mục):
+    1. **Chat Trực Tiếp Người Mua ↔ Shop**: Tạo `supabase/chat_setup.sql` (`public.support_messages` + RLS), `src/app/api/chat/route.ts`, widget nổi `src/components/SupportChatWidget.tsx` (mount trong `layout.tsx`), và tab `CHAT` trên Admin Dashboard V25 (`src/app/admin/page.tsx` + `REPLY_CHAT` / `MARK_CHAT_READ` ở `src/app/api/admin/route.ts`).
+    2. **Sửa giao diện Mobile**: Thu gọn `Navbar.tsx` trên `< 640px`, thêm nút đóng/mở `"Bộ lọc"` trên `< lg` và căn dropdown `DarkGlassSelect` ở `src/app/products/page.tsx`, tối ưu padding/kích thước ảnh trên `AnimatedHudBanner.tsx` và `products/[slug]/page.tsx`.
+    3. **Điều hướng sau đăng nhập**: Đổi redirect mặc định ở `src/app/auth/login/page.tsx` về `/` (Trang chủ) thay vì `/account`.
+    4. **Chặn tài khoản Admin mua hàng**: Chặn `role === "ADMIN"` tại `POST /api/orders` (HTTP `403`), `StoreContext.tsx`, `ProductCard.tsx`, `products/[slug]/page.tsx`, `cart/page.tsx`, `checkout/page.tsx` và ẩn nút Giỏ hàng trên `Navbar.tsx`.
+  - Hoàn thành **Phương án C (Chat kèm Thẻ Sản Phẩm)**:
+    - Thêm cột `product_context JSONB` vào `supabase/chat_setup.sql`, `src/lib/chatContext.ts`, `src/app/api/chat/route.ts` và `src/app/api/admin/route.ts`.
+    - Thêm `openChatWithProduct` trong `StoreContext.tsx`, nút **"Chat hỏi Shop"** trên `/products/[slug]`, thẻ sản phẩm đính kèm + bộ chọn sản phẩm (ưu tiên Wishlist + tìm kiếm) trong `SupportChatWidget.tsx`, và tính năng **"Gợi ý SP"** + sửa đếm tin chưa đọc `CUSTOMER` trong tab `CHAT` của `src/app/admin/page.tsx`.
+  - Hoàn thành **Phương án A (Thiết kế lại Mobile E-Commerce Pro)**:
+    - Thu gọn Announcement Strip ở `Navbar.tsx` và tối ưu chiều cao `AnimatedHudBanner.tsx` trên `< sm`.
+    - Đổi lưới sản phẩm mobile sang **2 cột (`grid-cols-2`)** trên `/`, `/products`, `/wishlist`, tinh chỉnh `ProductCard.tsx`, và chuyển Trust Strip / Danh mục / Hãng / Tab lọc ở trang chủ sang **cuộn ngang** trên mobile.
+    - Thêm **Sticky Bottom Action Bar** (giá + *Hỏi Shop* + *Thêm giỏ/Cọc 30%*) trên `/products/[slug]` và giới hạn `max-h-[72dvh]` cho `SupportChatWidget.tsx`.
+  - Nâng cấp **Thư viện ảnh sản phẩm (`FigureVisual` + `products/[slug]` + `catalog.ts`)**:
+    - Gỡ bỏ nhãn tem xanh `MISB SEAL` đè lên thumbnail nhỏ và chỉ hiện đúng số ô thumbnail theo số ảnh thật đang có (thay vì giả lập 4 ô trùng nhau).
+    - Tạo thêm ảnh AI góc phụ thực tế cho 3 mẫu flagship (`gojo-shibuya-angle.jpg`, `mgex-strike-freedom-box.jpg`, `malenia-resin-closeup.jpg`) và đồng bộ fallback `galleryImages` trong `catalog.ts`.
+- **2026-12-10:**
+  - Nâng cấp **Admin Dashboard V25** (bỏ nút Xóa ở toàn bộ phân hệ, thay bằng Khóa/Mở bán & Sửa; nâng cấp phân trang số trang; thiết kế lại **Tổng quan Admin** thành 1-Screen Analytics Cockpit 7:5 toàn màn hình; vá lỗi fallback khi ẩn hết Banner/Voucher/Sản phẩm).
+  - Tích hợp **VNPay Sandbox (`v2.1.0` HMAC-SHA512)** cho thanh toán cọc 30%, đơn có sẵn và thanh toán 70% còn lại (`src/lib/vnpay.ts`, `src/lib/vnpaySettlement.ts`, `/api/payments/vnpay/create`, `/return`, `/ipn`, nút VNPay Sandbox trên `/checkout` và `/account`).
+  - Tách **Hồ sơ Admin (`/admin/profile`)** & khóa luồng `/account` + mua sắm cho `ADMIN` (`AdminAccountMenu.tsx`, `middleware.ts`, `Navbar.tsx`, `StoreContext.tsx`, `ProductCard.tsx`, `products/[slug]/page.tsx`).

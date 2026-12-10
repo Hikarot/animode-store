@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   QrCode,
   CheckCircle2,
@@ -9,6 +10,7 @@ import {
   ShieldAlert,
   Truck,
   Loader2,
+  CreditCard,
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
 import { calcDeposit30, formatVND } from "@/data/mockProducts";
@@ -25,6 +27,7 @@ interface CreatedOrderInfo {
 }
 
 export default function CheckoutPage() {
+  const router = useRouter();
   const {
     cart,
     cartOpen,
@@ -36,9 +39,16 @@ export default function CheckoutPage() {
     isLoggedIn,
     userId,
     userEmail,
+    userRole,
     vouchers,
     appliedVoucherCode,
   } = useStore();
+
+  useEffect(() => {
+    if (userRole === "ADMIN") {
+      router.replace("/admin");
+    }
+  }, [userRole, router]);
 
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
@@ -50,6 +60,37 @@ export default function CheckoutPage() {
   const [createdOrders, setCreatedOrders] = useState<CreatedOrderInfo[] | null>(
     null
   );
+  const [vnpayLoading, setVnpayLoading] = useState(false);
+  const [vnpayError, setVnpayError] = useState<string | null>(null);
+
+  const handlePayWithVnpay = async () => {
+    if (!createdOrders || createdOrders.length === 0 || vnpayLoading) return;
+    setVnpayLoading(true);
+    setVnpayError(null);
+    try {
+      const payableCodes = createdOrders
+        .filter((o) => o.payNow > 0)
+        .map((o) => o.orderCode);
+      const res = await fetch("/api/payments/vnpay/create", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          orderCodes: payableCodes,
+          phase: "DEPOSIT_OR_FULL",
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.paymentUrl) {
+        setVnpayError(json.error ?? "Không thể tạo liên kết VNPay Sandbox.");
+        return;
+      }
+      window.location.href = json.paymentUrl;
+    } catch {
+      setVnpayError("Lỗi kết nối tới cổng thanh toán VNPay Sandbox.");
+    } finally {
+      setVnpayLoading(false);
+    }
+  };
 
   useEffect(() => {
     if (!userId) return;
@@ -145,7 +186,23 @@ export default function CheckoutPage() {
           Thanh Toán Đơn Hàng
         </h1>
 
-        {!isLoggedIn ? (
+        {userRole === "ADMIN" ? (
+          <div className="mt-8 rounded-2xl border border-amber-400/30 bg-[#121620] p-8 text-center space-y-3">
+            <Lock className="mx-auto h-10 w-10 text-amber-400" />
+            <h2 className="font-display text-lg font-bold text-white">
+              Tài khoản Admin không thể đặt mua hàng
+            </h2>
+            <p className="text-xs text-slate-400">
+              Vui lòng sử dụng tài khoản Khách hàng (Customer) để kiểm tra quy trình đặt hàng.
+            </p>
+            <Link
+              href="/admin"
+              className="mt-2 inline-flex rounded-xl bg-cyan-400 px-5 py-2.5 text-xs font-bold text-slate-950"
+            >
+              Về Trang Quản Trị (/admin) →
+            </Link>
+          </div>
+        ) : !isLoggedIn ? (
           <div className="mt-8 rounded-2xl border border-amber-400/30 bg-[#121620] p-8 text-center">
             <Lock className="mx-auto h-10 w-10 text-amber-400" />
             <h2 className="mt-3 font-display text-lg font-bold text-white">
@@ -180,7 +237,7 @@ export default function CheckoutPage() {
             </div>
 
             {totalQrToPay > 0 && (
-              <div className="mx-auto max-w-xs rounded-2xl border border-cyan-500/30 bg-[#090B10] p-5">
+              <div className="mx-auto max-w-md space-y-4 rounded-2xl border border-cyan-500/30 bg-[#090B10] p-5">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={`https://img.vietqr.io/image/MB-0909123456-compact2.png?amount=${totalQrToPay}&addInfo=${encodeURIComponent(
@@ -189,15 +246,58 @@ export default function CheckoutPage() {
                   alt="Mã VietQR thanh toán đơn hàng AniMode"
                   className="mx-auto h-44 w-44 rounded-xl bg-white p-1.5"
                 />
-                <p className="mt-3 text-xs text-slate-300">
-                  Quét mã VietQR để thanh toán{" "}
-                  <strong className="text-cyan-400 tabular-nums">
-                    {formatVND(totalQrToPay)}
-                  </strong>
-                </p>
-                <p className="mt-1 text-[11px] text-slate-500">
-                  Nội dung CK: {createdOrders.map((o) => o.orderCode).join(" ")}
-                </p>
+                <div>
+                  <p className="text-xs text-slate-300">
+                    Quét mã VietQR hoặc thanh toán tự động{" "}
+                    <strong className="text-cyan-400 tabular-nums">
+                      {formatVND(totalQrToPay)}
+                    </strong>
+                  </p>
+                  <p className="mt-1 text-[11px] text-slate-500">
+                    Nội dung CK: {createdOrders.map((o) => o.orderCode).join(" ")}
+                  </p>
+                </div>
+
+                <div className="border-t border-white/10 pt-4 space-y-2.5">
+                  <button
+                    type="button"
+                    disabled={vnpayLoading}
+                    onClick={handlePayWithVnpay}
+                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-500 to-cyan-400 py-3 text-xs font-bold uppercase tracking-wide text-slate-950 shadow-[0_0_24px_rgba(6,182,212,0.35)] transition hover:brightness-110 disabled:opacity-50"
+                  >
+                    {vnpayLoading ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <CreditCard className="h-4 w-4" />
+                    )}
+                    <span>
+                      {vnpayLoading
+                        ? "Đang chuyển sang VNPay Sandbox..."
+                        : "Thanh toán qua VNPay Sandbox (Tự động duyệt)"}
+                    </span>
+                  </button>
+
+                  {vnpayError && (
+                    <p className="rounded-xl border border-rose-500/35 bg-rose-500/10 p-2.5 text-left text-[11px] text-rose-300">
+                      {vnpayError}
+                    </p>
+                  )}
+
+                  <div className="rounded-xl border border-white/10 bg-[#121620] p-3 text-left text-[11px] text-slate-400">
+                    <p className="font-semibold text-cyan-300">
+                      Thẻ Test VNPay Sandbox:
+                    </p>
+                    <p className="mt-1">
+                      Ngân hàng: <strong className="text-white">NCB</strong> • Số thẻ:{" "}
+                      <strong className="text-white">9704198526191432198</strong>
+                    </p>
+                    <p>
+                      Tên chủ thẻ: <strong className="text-white">NGUYEN VAN A</strong> • Ngày PH:{" "}
+                      <strong className="text-white">07/15</strong> • OTP:{" "}
+                      <strong className="text-white">123456</strong>
+                    </p>
+                  </div>
+                </div>
               </div>
             )}
 

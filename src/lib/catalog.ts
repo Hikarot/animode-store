@@ -34,7 +34,7 @@ export async function fetchCatalogProducts(): Promise<{
       .eq("is_active", true)
       .order("created_at", { ascending: true });
 
-    if (error || !data || data.length === 0) {
+    if (error || !data) {
       return { products: ALL_MOCK_PRODUCTS, source: "fallback" };
     }
 
@@ -69,16 +69,22 @@ export async function fetchCatalogProducts(): Promise<{
         if (a.is_primary !== b.is_primary) return a.is_primary ? -1 : 1;
         return (a.sort_order ?? 0) - (b.sort_order ?? 0);
       });
-      const fallbackImage = ALL_MOCK_PRODUCTS.find(
-        (m) => m.slug === row.slug
-      )?.imageUrl;
+      const mockMatch = ALL_MOCK_PRODUCTS.find((m) => m.slug === row.slug);
+      const fallbackImage = mockMatch?.imageUrl;
       const primaryImg = images[0]?.image_url ?? fallbackImage;
       const galleryImages =
-        images.length > 0
+        images.length > 1
           ? images.map((im) => im.image_url)
-          : primaryImg
-            ? [primaryImg]
-            : [];
+          : mockMatch?.galleryImages && mockMatch.galleryImages.length > 1
+            ? Array.from(
+                new Set([
+                  ...(primaryImg ? [primaryImg] : []),
+                  ...mockMatch.galleryImages,
+                ])
+              )
+            : primaryImg
+              ? [primaryImg]
+              : [];
 
       return {
         id: row.id,

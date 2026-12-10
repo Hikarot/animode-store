@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { StoreProvider } from "@/context/StoreContext";
+import { SupportChatWidget } from "@/components/SupportChatWidget";
 
 export const metadata: Metadata = {
   title: "AniMode — Thế Giới Mô Hình Sưu Tầm Cao Cấp",
@@ -20,7 +21,10 @@ export default function RootLayout({
   return (
     <html lang="vi" className="dark">
       <body className="min-h-screen bg-[#090B10] text-slate-50 antialiased selection:bg-cyan-500/30 selection:text-cyan-200">
-        <StoreProvider>{children}</StoreProvider>
+        <StoreProvider>
+          {children}
+          <SupportChatWidget />
+        </StoreProvider>
       </body>
     </html>
   );

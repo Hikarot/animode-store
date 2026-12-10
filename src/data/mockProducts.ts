@@ -54,12 +54,16 @@ export const MOCK_PRODUCTS: ProductItem[] = [
     preorderDeadline: "2026-12-15T23:59:59+07:00",
     accentGradient: "from-cyan-500/30 via-blue-600/20 to-slate-900",
     imageUrl: "/images/products/gojo-shibuya.jpg",
+    galleryImages: [
+      "/images/products/gojo-shibuya.jpg",
+      "/images/products/gojo-shibuya-angle.jpg",
+    ],
     badgeTag: "HOT PRE-ORDER",
     rating: 4.9,
     reviewCount: 42,
     description:
       "Phiên bản tái hiện khoảnh khắc bùng nổ chú lực Vô Lượng Không Xứ với hiệu ứng nhựa trong suốt đa tầng và phần base đá nứt cực kỳ chi tiết.",
-    galleryLabels: ["Góc chính diện", "Cận mặt (Unmasked)", "Hiệu ứng Base LED", "Góc nghiêng 45°"],
+    galleryLabels: ["Góc chính diện", "Góc nghiêng 45° & Base LED"],
     variants: [
       { id: "v-1a", name: "Standard Edition", price: 5490000, status: "PRE_ORDER", stock: 18 },
       { id: "v-1b", name: "Deluxe + Head Bonus", price: 6290000, status: "PRE_ORDER", stock: 6 },
@@ -79,12 +83,16 @@ export const MOCK_PRODUCTS: ProductItem[] = [
     releaseDate: "Có sẵn tại kho",
     accentGradient: "from-amber-500/25 via-yellow-600/15 to-slate-900",
     imageUrl: "/images/products/mgex-strike-freedom.jpg",
+    galleryImages: [
+      "/images/products/mgex-strike-freedom.jpg",
+      "/images/products/mgex-strike-freedom-box.jpg",
+    ],
     badgeTag: "BEST SELLER",
     rating: 5.0,
     reviewCount: 118,
     description:
       "Đỉnh cao công nghệ Gunpla với khung xương mạ vàng 3 sắc độ, lá đồng etching kim loại và đôi cánh Super DRAGOON sải rộng đầy uy lực.",
-    galleryLabels: ["Full Burst Mode", "Khung xương Gold", "Cận cảnh đầu & V-Fin", "Hộp nguyên seal"],
+    galleryLabels: ["Full Burst Mode", "Hộp nguyên seal (MISB)"],
     variants: [
       {
         id: "v-2a",
@@ -111,12 +119,16 @@ export const MOCK_PRODUCTS: ProductItem[] = [
     preorderDeadline: "2026-12-08T23:59:59+07:00",
     accentGradient: "from-rose-500/30 via-red-700/20 to-slate-900",
     imageUrl: "/images/products/malenia-resin.jpg",
+    galleryImages: [
+      "/images/products/malenia-resin.jpg",
+      "/images/products/malenia-resin-closeup.jpg",
+    ],
     badgeTag: "LIMITED 500 PCS",
     rating: 4.9,
     reviewCount: 19,
     description:
       "Tượng Resin kích thước khổng lồ tỉ lệ 1/4 với đôi cánh bướm đỏ Scarlet Aeonia bán trong suốt và cánh tay giả mạ đồng thủ công.",
-    galleryLabels: ["Toàn cảnh Diorama", "Cận mặt giáp trụ", "Cánh Scarlet Aeonia", "Đế khắc số thứ tự"],
+    galleryLabels: ["Toàn cảnh Diorama", "Cận mặt giáp trụ"],
     variants: [
       { id: "v-3a", name: "Regular Ver.", price: 24500000, status: "PRE_ORDER", stock: 4 },
       { id: "v-3b", name: "Ultimate Bonus Ver.", price: 28900000, status: "PRE_ORDER", stock: 2 },

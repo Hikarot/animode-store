@@ -9,6 +9,7 @@ import {
 import { CartEntry } from "@/components/CartDrawer";
 import { createClient } from "@/lib/supabase/client";
 import { fetchCatalogProducts } from "@/lib/catalog";
+import { ChatProductContext } from "@/lib/chatContext";
 
 export interface VoucherItem {
   id: string;
@@ -74,6 +75,7 @@ const isUuid = (val: string) => UUID_REGEX.test(val);
 interface StoreContextType {
   products: ProductItem[];
   banners: BannerItem[];
+  bannersLoaded: boolean;
   catalogSource: "supabase" | "fallback";
   cart: CartEntry[];
   cartOpen: boolean;
@@ -94,6 +96,11 @@ interface StoreContextType {
   userId: string | null;
   userRole: "CUSTOMER" | "ADMIN";
   logout: () => Promise<void>;
+  chatOpen: boolean;
+  setChatOpen: (v: boolean) => void;
+  chatProductContext: ChatProductContext | null;
+  setChatProductContext: (ctx: ChatProductContext | null) => void;
+  openChatWithProduct: (ctx?: ChatProductContext | null) => void;
 }
 
 const StoreContext = createContext<StoreContextType | null>(null);
@@ -103,6 +110,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const [products, setProducts] = useState<ProductItem[]>(ALL_MOCK_PRODUCTS);
   const [banners, setBanners] = useState<BannerItem[]>([]);
+  const [bannersLoaded, setBannersLoaded] = useState(false);
   const [catalogSource, setCatalogSource] = useState<"supabase" | "fallback">(
     "fallback"
   );
@@ -118,6 +126,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [userId, setUserId] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string>("");
   const [userRole, setUserRole] = useState<"CUSTOMER" | "ADMIN">("CUSTOMER");
+  const [chatOpen, setChatOpen] = useState(false);
+  const [chatProductContext, setChatProductContext] =
+    useState<ChatProductContext | null>(null);
+
+  const openChatWithProduct = (ctx?: ChatProductContext | null) => {
+    if (ctx) {
+      setChatProductContext(ctx);
+    }
+    setChatOpen(true);
+  };
 
   // Hydrate cart & wishlist from localStorage on mount
   useEffect(() => {
@@ -180,7 +198,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       .select("*")
       .eq("is_active", true)
       .then(({ data, error }) => {
-        if (!error && data && data.length > 0) {
+        if (!error && data) {
           setVouchers(
             data.map((v) => ({
               id: v.id,
@@ -210,9 +228,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       .eq("is_active", true)
       .order("sort_order", { ascending: true })
       .then(({ data, error }) => {
-        if (!error && data && data.length > 0) {
+        if (!error && data) {
           setBanners(data as BannerItem[]);
         }
+        setBannersLoaded(true);
       });
 
     return () => subscription.unsubscribe();
@@ -238,8 +257,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           setUserRole("CUSTOMER");
           return;
         }
-        if (data?.role === "ADMIN") setUserRole("ADMIN");
-        else setUserRole("CUSTOMER");
+        if (data?.role === "ADMIN") {
+          setUserRole("ADMIN");
+          setCart([]);
+        } else {
+          setUserRole("CUSTOMER");
+        }
       });
 
     supabase
@@ -273,6 +296,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, [userId, supabase]);
 
   const addToCart = (product: ProductItem, variant: ProductVariant) => {
+    if (userRole === "ADMIN") return;
     if (variant.status === "SOLD_OUT" || variant.stock <= 0) return;
     setCart((prev) => {
       const existing = prev.find((i) => i.variant.id === variant.id);
@@ -309,6 +333,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   };
 
   const toggleWishlist = (productId: string) => {
+    if (userRole === "ADMIN") return;
     const exists = wishlist.includes(productId);
     setWishlist((prev) =>
       exists ? prev.filter((id) => id !== productId) : [...prev, productId]
@@ -334,6 +359,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   };
 
   const toggleSaveVoucher = (code: string) => {
+    if (userRole === "ADMIN") return;
     const exists = savedVouchers.includes(code);
     setSavedVouchers((prev) =>
       exists ? prev.filter((c) => c !== code) : [...prev, code]
@@ -381,6 +407,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       value={{
         products,
         banners,
+        bannersLoaded,
         catalogSource,
         cart,
         cartOpen,
@@ -401,6 +428,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         userId,
         userRole,
         logout,
+        chatOpen,
+        setChatOpen,
+        chatProductContext,
+        setChatProductContext,
+        openChatWithProduct,
       }}
     >
       {children}

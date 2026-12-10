@@ -18,7 +18,6 @@ import {
   ShieldAlert,
   Loader2,
   Pencil,
-  Trash2,
   Search,
   Check,
   X,
@@ -29,9 +28,16 @@ import {
   TrendingUp,
   Wallet,
   Clock,
+  MessageCircle,
+  Send,
+  RefreshCw,
+  PackagePlus,
+  ExternalLink,
 } from "lucide-react";
 import { ALL_MOCK_PRODUCTS, formatVND, calcDeposit30 } from "@/data/mockProducts";
 import { createClient } from "@/lib/supabase/client";
+import { ChatProductContext } from "@/lib/chatContext";
+import { AdminAccountMenu } from "@/components/AdminAccountMenu";
 
 type AdminTab =
   | "DASHBOARD"
@@ -41,7 +47,8 @@ type AdminTab =
   | "USERS"
   | "BANNERS"
   | "VOUCHERS"
-  | "REVIEWS";
+  | "REVIEWS"
+  | "CHAT";
 
 const ORDER_STATUS_LABELS: Record<string, string> = {
   PENDING_PAYMENT: "Chờ thanh toán",
@@ -59,6 +66,7 @@ interface AdminData {
     name: string;
     slug: string;
     scale: string;
+    is_active?: boolean;
     description?: string | null;
     material?: string | null;
     dimensions?: string | null;
@@ -139,6 +147,15 @@ interface AdminData {
   }[];
   categories: { id: string; name: string }[];
   brands: { id: string; name: string }[];
+  supportMessages?: {
+    id: string;
+    user_id: string;
+    sender_role: string;
+    message: string;
+    product_context?: ChatProductContext | null;
+    is_read: boolean;
+    created_at: string;
+  }[];
 }
 
 export default function AdminDashboardPage() {
@@ -161,6 +178,12 @@ export default function AdminDashboardPage() {
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const [showNotifMenu, setShowNotifMenu] = useState(false);
   const [showQuickCreate, setShowQuickCreate] = useState(false);
+  const [selectedChatUserId, setSelectedChatUserId] = useState<string | null>(null);
+  const [chatReplyDraft, setChatReplyDraft] = useState("");
+  const [adminChatProduct, setAdminChatProduct] =
+    useState<ChatProductContext | null>(null);
+  const [adminChatPickerOpen, setAdminChatPickerOpen] = useState(false);
+  const [adminChatPickerSearch, setAdminChatPickerSearch] = useState("");
 
   // Products filter/pagination/edit
   const [prodQuery, setProdQuery] = useState("");
@@ -392,6 +415,143 @@ export default function AdminDashboardPage() {
     [data?.reviews]
   );
 
+  const chatThreads = useMemo(() => {
+    const msgs = data?.supportMessages ?? [];
+    const byUser = new Map<
+      string,
+      {
+        userId: string;
+        name: string;
+        email: string;
+        messages: NonNullable<AdminData["supportMessages"]>;
+        unreadCount: number;
+        lastMessageAt: string;
+      }
+    >();
+
+    for (const m of msgs) {
+      let thread = byUser.get(m.user_id);
+      if (!thread) {
+        const profile = (data?.profiles ?? []).find((p) => p.id === m.user_id);
+        thread = {
+          userId: m.user_id,
+          name: profile?.full_name || "Khách hàng",
+          email: profile?.phone || `ID: ${m.user_id.slice(0, 8)}`,
+          messages: [],
+          unreadCount: 0,
+          lastMessageAt: m.created_at,
+        };
+        byUser.set(m.user_id, thread);
+      }
+      thread.messages.push(m);
+      if (m.sender_role === "CUSTOMER" && !m.is_read) {
+        thread.unreadCount += 1;
+      }
+      if (m.created_at > thread.lastMessageAt) {
+        thread.lastMessageAt = m.created_at;
+      }
+    }
+
+    return Array.from(byUser.values()).sort((a, b) =>
+      b.lastMessageAt.localeCompare(a.lastMessageAt)
+    );
+  }, [data?.supportMessages, data?.profiles]);
+
+  const unreadChatCount = useMemo(
+    () => chatThreads.reduce((sum, t) => sum + t.unreadCount, 0),
+    [chatThreads]
+  );
+
+  const activeChatThread =
+    chatThreads.find((t) => t.userId === selectedChatUserId) ?? chatThreads[0] ?? null;
+
+  const dashboardStats = useMemo(() => {
+    const allOrders = data?.orders ?? [];
+    const active = allOrders.filter((o) => o.status !== "CANCELLED");
+
+    const dayMap = new Map<string, { label: string; total: number; collected: number }>();
+    for (const o of active) {
+      const dt = o.created_at ? new Date(o.created_at) : new Date();
+      const isoKey = dt.toISOString().slice(0, 10);
+      const label = `${String(dt.getDate()).padStart(2, "0")}/${String(dt.getMonth() + 1).padStart(2, "0")}`;
+      const cur = dayMap.get(isoKey) ?? { label, total: 0, collected: 0 };
+      cur.total += o.total_amount;
+      cur.collected += o.paid_amount ?? 0;
+      dayMap.set(isoKey, cur);
+    }
+    const dailySeries = Array.from(dayMap.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .slice(-7)
+      .map(([, v]) => v);
+    const maxDay = Math.max(1, ...dailySeries.map((d) => d.total));
+
+    const preOrders = active.filter((o) => o.order_type === "PRE_ORDER");
+    const inStocks = active.filter((o) => o.order_type === "IN_STOCK");
+    const preOrderPct =
+      active.length > 0 ? Math.round((preOrders.length / active.length) * 100) : 0;
+
+    const statusDefs = [
+      { key: "PENDING_PAYMENT", label: "Chờ thanh toán", bar: "bg-slate-400" },
+      { key: "DEPOSIT_PAID", label: "Đã cọc 30%", bar: "bg-amber-400" },
+      { key: "PROCESSING", label: "Đang xử lý", bar: "bg-cyan-400" },
+      { key: "ARRIVED_NOTIFY", label: "Hàng về (Chờ 70%)", bar: "bg-rose-400" },
+      { key: "COMPLETED", label: "Hoàn tất", bar: "bg-emerald-400" },
+      { key: "CANCELLED", label: "Đã hủy", bar: "bg-slate-600" },
+    ];
+    const statusStats = statusDefs.map((s) => {
+      const count = allOrders.filter((o) => o.status === s.key).length;
+      const pct = allOrders.length > 0 ? Math.round((count / allOrders.length) * 100) : 0;
+      return { ...s, count, pct };
+    });
+
+    const prodMap = new Map<string, { name: string; qty: number; revenue: number }>();
+    for (const o of active) {
+      for (const it of o.order_items ?? []) {
+        const cur = prodMap.get(it.product_name_snapshot) ?? {
+          name: it.product_name_snapshot,
+          qty: 0,
+          revenue: 0,
+        };
+        cur.qty += it.quantity;
+        cur.revenue += (it.unit_price ?? 0) * it.quantity;
+        prodMap.set(it.product_name_snapshot, cur);
+      }
+    }
+    const topProducts = Array.from(prodMap.values())
+      .sort((a, b) => b.qty - a.qty || b.revenue - a.revenue)
+      .slice(0, 5);
+
+    const lowStock = (data?.products ?? [])
+      .filter(
+        (p) =>
+          p.is_active !== false &&
+          p.product_variants.some((v) => v.stock_quantity <= 3 || v.status === "SOLD_OUT")
+      )
+      .slice(0, 5)
+      .map((p) => {
+        const minVar = [...p.product_variants].sort(
+          (a, b) => a.stock_quantity - b.stock_quantity
+        )[0];
+        return {
+          id: p.id,
+          name: p.name,
+          stock: minVar?.stock_quantity ?? 0,
+          status: minVar?.status ?? "IN_STOCK",
+        };
+      });
+
+    return {
+      dailySeries,
+      maxDay,
+      preOrderCount: preOrders.length,
+      inStockCount: inStocks.length,
+      preOrderPct,
+      statusStats,
+      topProducts,
+      lowStock,
+    };
+  }, [data?.orders, data?.products]);
+
   const menuItems: {
     key: AdminTab;
     label: string;
@@ -415,6 +575,12 @@ export default function AdminDashboardPage() {
       label: "Đánh giá & Bình luận",
       icon: <MessageSquare className="h-4 w-4" />,
       badge: unrepliedReviews,
+    },
+    {
+      key: "CHAT",
+      label: "Chat Khách Hàng",
+      icon: <MessageCircle className="h-4 w-4" />,
+      badge: unreadChatCount,
     },
   ];
 
@@ -776,6 +942,8 @@ export default function AdminDashboardPage() {
               >
                 Storefront →
               </Link>
+
+              <AdminAccountMenu />
             </div>
           </header>
 
@@ -857,106 +1025,285 @@ export default function AdminDashboardPage() {
           ) : data ? (
             <>
               {activeTab === "DASHBOARD" && (
-                <div className="space-y-6">
-                  {/* V25 KPI Bento Cards */}
-                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                    <div className="rounded-3xl border border-white/10 bg-[#121620] p-5 transition hover:-translate-y-1 hover:border-cyan-500/40">
-                      <div className="flex items-center justify-between text-xs text-slate-400">
+                <div className="space-y-4">
+                  {/* V25 Compact KPI Bento Cards */}
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <div className="rounded-2xl border border-white/10 bg-[#121620] p-3.5 transition hover:border-cyan-500/40">
+                      <div className="flex items-center justify-between text-[11px] text-slate-400">
                         <span>Tổng giá trị đơn</span>
-                        <TrendingUp className="h-4 w-4 text-cyan-400" />
+                        <TrendingUp className="h-3.5 w-3.5 text-cyan-400" />
                       </div>
-                      <p className="mt-2 font-display text-2xl font-bold text-cyan-400 tabular-nums">
+                      <p className="mt-1 font-display text-xl font-bold text-cyan-400 tabular-nums">
                         {formatVND(totalRevenue)}
                       </p>
-                      <p className="mt-1 text-[11px] text-slate-400">
+                      <p className="mt-0.5 text-[11px] text-slate-400">
                         {activeOrders.length} đơn đang hoạt động
                       </p>
                     </div>
 
-                    <div className="rounded-3xl border border-white/10 bg-[#121620] p-5 transition hover:-translate-y-1 hover:border-emerald-500/40">
-                      <div className="flex items-center justify-between text-xs text-slate-400">
+                    <div className="rounded-2xl border border-white/10 bg-[#121620] p-3.5 transition hover:border-emerald-500/40">
+                      <div className="flex items-center justify-between text-[11px] text-slate-400">
                         <span>Đã thu thực tế</span>
-                        <Wallet className="h-4 w-4 text-emerald-400" />
+                        <Wallet className="h-3.5 w-3.5 text-emerald-400" />
                       </div>
-                      <p className="mt-2 font-display text-2xl font-bold text-emerald-400 tabular-nums">
+                      <p className="mt-1 font-display text-xl font-bold text-emerald-400 tabular-nums">
                         {formatVND(totalCollected)}
                       </p>
-                      <p className="mt-1 text-[11px] text-emerald-300">
+                      <p className="mt-0.5 text-[11px] text-emerald-300">
                         Tỷ lệ thu: {collectedPct}%
                       </p>
                     </div>
 
-                    <div className="rounded-3xl border border-white/10 bg-[#121620] p-5 transition hover:-translate-y-1 hover:border-amber-500/40">
-                      <div className="flex items-center justify-between text-xs text-slate-400">
+                    <div className="rounded-2xl border border-white/10 bg-[#121620] p-3.5 transition hover:border-amber-500/40">
+                      <div className="flex items-center justify-between text-[11px] text-slate-400">
                         <span>Công nợ chờ thu</span>
-                        <Clock className="h-4 w-4 text-amber-400" />
+                        <Clock className="h-3.5 w-3.5 text-amber-400" />
                       </div>
-                      <p className="mt-2 font-display text-2xl font-bold text-amber-300 tabular-nums">
+                      <p className="mt-1 font-display text-xl font-bold text-amber-300 tabular-nums">
                         {formatVND(totalRemainingDebt)}
                       </p>
-                      <p className="mt-1 text-[11px] text-slate-400">
+                      <p className="mt-0.5 text-[11px] text-slate-400">
                         {attentionOrders.length} đơn cần duyệt/nhắc
                       </p>
                     </div>
 
-                    <div className="rounded-3xl border border-white/10 bg-[#121620] p-5 transition hover:-translate-y-1 hover:border-purple-500/40">
-                      <div className="flex items-center justify-between text-xs text-slate-400">
+                    <div className="rounded-2xl border border-white/10 bg-[#121620] p-3.5 transition hover:border-purple-500/40">
+                      <div className="flex items-center justify-between text-[11px] text-slate-400">
                         <span>Kho & Thành viên</span>
-                        <Package className="h-4 w-4 text-purple-400" />
+                        <Package className="h-3.5 w-3.5 text-purple-400" />
                       </div>
-                      <p className="mt-2 font-display text-2xl font-bold text-purple-400 tabular-nums">
+                      <p className="mt-1 font-display text-xl font-bold text-purple-400 tabular-nums">
                         {data.products.length} mẫu
                       </p>
-                      <p className="mt-1 text-[11px] text-slate-400">
+                      <p className="mt-0.5 text-[11px] text-slate-400">
                         {data.categories.length} dòng • {data.brands.length} hãng • {data.profiles.length} user
                       </p>
                     </div>
                   </div>
 
-                  {/* Master-Detail Split Preview right on Dashboard */}
-                  <div className="grid gap-5 lg:grid-cols-12">
-                    <div className="space-y-3 rounded-3xl border border-white/10 bg-[#121620] p-5 lg:col-span-7">
-                      <div className="flex items-center justify-between">
-                        <h2 className="font-display text-base font-bold text-white">
-                          Đơn hàng mới nhất
-                        </h2>
-                        <button
-                          type="button"
-                          onClick={() => setActiveTab("ORDERS")}
-                          className="text-xs font-semibold text-cyan-400 hover:underline"
-                        >
-                          Xem tất cả →
-                        </button>
+                  {/* 1-Screen Full Analytics Bento Cockpit */}
+                  <div className="grid gap-4 lg:h-[calc(100vh-285px)] lg:min-h-[430px] lg:grid-cols-12">
+                    {/* Cột Trái (7 cột): Biểu đồ Doanh thu & Tỷ trọng Pre-order */}
+                    <div className="flex min-h-0 flex-col justify-between gap-4 rounded-3xl border border-white/10 bg-[#121620] p-5 lg:col-span-7">
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+                        <div>
+                          <h2 className="font-display text-base font-bold text-white">
+                            Biểu Đồ Doanh Thu & Thực Thu
+                          </h2>
+                          <p className="text-[11px] text-slate-400">
+                            Tổng hợp theo ngày đặt hàng (7 ngày có giao dịch gần nhất)
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-3 text-[11px] text-slate-300">
+                          <span className="inline-flex items-center gap-1.5">
+                            <span className="h-2.5 w-2.5 rounded-sm bg-cyan-400/70" />
+                            Giá trị đơn
+                          </span>
+                          <span className="inline-flex items-center gap-1.5">
+                            <span className="h-2.5 w-2.5 rounded-sm bg-emerald-400" />
+                            Đã thu
+                          </span>
+                        </div>
                       </div>
-                      <div className="divide-y divide-white/[0.06]">
-                        {filteredOrders.slice(0, 6).map((o) => {
-                          const isSel = selectedOrder?.id === o.id;
-                          return (
-                            <button
-                              key={o.id}
-                              type="button"
-                              onClick={() => setSelectedOrderId(o.id)}
-                              className={`flex w-full items-center justify-between gap-3 rounded-xl px-3 py-3 text-left text-xs transition ${
-                                isSel ? "bg-cyan-500/15" : "hover:bg-white/[0.03]"
-                              }`}
-                            >
-                              <div className="min-w-0">
-                                <span className="font-bold text-cyan-400">{o.order_code}</span>{" "}
-                                <span className="text-white">• {o.customer_name}</span>
-                                <p className="truncate text-[11px] text-slate-400">
-                                  {ORDER_STATUS_LABELS[o.status] ?? o.status}
-                                </p>
-                              </div>
-                              <span className="shrink-0 font-bold text-white tabular-nums">
-                                {formatVND(o.total_amount)}
-                              </span>
-                            </button>
-                          );
-                        })}
+
+                      {/* Chart Area with dashed gridlines & capped bar width */}
+                      <div className="relative flex flex-1 flex-col justify-end rounded-2xl border border-white/[0.06] bg-[#090B10] px-4 pb-3 pt-6">
+                        <div className="pointer-events-none absolute inset-x-4 top-6 bottom-10 flex flex-col justify-between">
+                          <div className="border-b border-dashed border-white/[0.06]" />
+                          <div className="border-b border-dashed border-white/[0.06]" />
+                          <div className="border-b border-dashed border-white/[0.06]" />
+                        </div>
+
+                        {dashboardStats.dailySeries.length === 0 ? (
+                          <div className="flex flex-1 items-center justify-center text-xs text-slate-500">
+                            Chưa có dữ liệu đơn hàng để hiển thị biểu đồ.
+                          </div>
+                        ) : (
+                          <div className="relative z-10 flex h-44 items-end justify-around gap-3">
+                            {dashboardStats.dailySeries.map((d) => {
+                              const hTotal = Math.max(
+                                10,
+                                Math.round((d.total / dashboardStats.maxDay) * 100)
+                              );
+                              const hColPct =
+                                d.total > 0
+                                  ? Math.min(100, Math.round((d.collected / d.total) * 100))
+                                  : 0;
+                              const shortVal =
+                                d.total >= 1000000
+                                  ? `${(d.total / 1000000).toFixed(1)}tr`
+                                  : `${Math.round(d.total / 1000)}k`;
+                              return (
+                                <div
+                                  key={d.label}
+                                  title={`${d.label}: Tổng ${formatVND(d.total)} • Đã thu ${formatVND(d.collected)}`}
+                                  className="group flex h-full flex-1 max-w-[68px] flex-col items-center justify-end gap-1.5"
+                                >
+                                  <span className="text-[10px] font-bold text-cyan-300 tabular-nums">
+                                    {shortVal}
+                                  </span>
+                                  <div className="flex h-32 w-full max-w-[40px] items-end rounded-t-xl bg-white/[0.03] p-0.5">
+                                    <div
+                                      className="relative w-full overflow-hidden rounded-t-lg bg-gradient-to-t from-cyan-500/45 to-cyan-400/80 shadow-[0_0_20px_-6px_rgba(6,182,212,0.6)] transition-all group-hover:brightness-110"
+                                      style={{ height: `${hTotal}%` }}
+                                    >
+                                      {hColPct > 0 && (
+                                        <div
+                                          className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-emerald-500 to-emerald-300"
+                                          style={{ height: `${hColPct}%` }}
+                                        />
+                                      )}
+                                    </div>
+                                  </div>
+                                  <span className="text-[11px] font-medium text-slate-400 tabular-nums">
+                                    {d.label}
+                                  </span>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Bottom Ratio Strip */}
+                      <div className="rounded-2xl border border-white/[0.06] bg-[#090B10] p-3.5">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-medium text-slate-300">
+                            Cơ cấu đơn Pre-order (30%) vs Có sẵn
+                          </span>
+                          <span className="font-bold text-amber-300 tabular-nums">
+                            {dashboardStats.preOrderPct}% Pre-order • {100 - dashboardStats.preOrderPct}% Có sẵn
+                          </span>
+                        </div>
+                        <div className="mt-2 flex h-2.5 overflow-hidden rounded-full bg-cyan-500/35">
+                          <div
+                            className="h-full bg-gradient-to-r from-amber-500 to-amber-300 transition-all"
+                            style={{ width: `${dashboardStats.preOrderPct}%` }}
+                          />
+                        </div>
+                        <div className="mt-2 flex justify-between text-[11px] text-slate-400">
+                          <span>
+                            Pre-order: <strong className="text-amber-300">{dashboardStats.preOrderCount}</strong> đơn
+                          </span>
+                          <span>
+                            Có sẵn: <strong className="text-cyan-300">{dashboardStats.inStockCount}</strong> đơn
+                          </span>
+                        </div>
                       </div>
                     </div>
 
-                    <div className="lg:col-span-5">{renderOrderDetailCard(selectedOrder)}</div>
+                    {/* Cột Phải (5 cột): Trạng thái đơn + Top bán chạy & Cảnh báo kho */}
+                    <div className="flex min-h-0 flex-col gap-3 lg:col-span-5">
+                      {/* Card 1: Phân bổ trạng thái + CSKH */}
+                      <div className="flex-1 overflow-y-auto rounded-3xl border border-white/10 bg-[#121620] p-4">
+                        <div className="mb-2.5 flex items-center justify-between">
+                          <h3 className="font-display text-sm font-bold text-white">
+                            Phân Bổ Trạng Thái ({data.orders.length} đơn)
+                          </h3>
+                          <div className="flex items-center gap-1.5 text-[10px]">
+                            <button
+                              type="button"
+                              onClick={() => setActiveTab("REVIEWS")}
+                              className="rounded-lg border border-amber-400/25 bg-amber-400/10 px-2 py-1 font-semibold text-amber-300 hover:bg-amber-400/20"
+                            >
+                              {unrepliedReviews} review chờ
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setActiveTab("CHAT")}
+                              className="rounded-lg border border-rose-400/25 bg-rose-400/10 px-2 py-1 font-semibold text-rose-300 hover:bg-rose-400/20"
+                            >
+                              {unreadChatCount} chat mới
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="grid gap-2 sm:grid-cols-2">
+                          {dashboardStats.statusStats.map((st) => (
+                            <div
+                              key={st.key}
+                              className="rounded-xl border border-white/[0.06] bg-[#090B10] px-3 py-2"
+                            >
+                              <div className="flex items-center justify-between text-[11px]">
+                                <span className="truncate text-slate-300">{st.label}</span>
+                                <span className="shrink-0 font-bold text-white tabular-nums">
+                                  {st.count} ({st.pct}%)
+                                </span>
+                              </div>
+                              <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
+                                <div
+                                  className={`h-full rounded-full ${st.bar}`}
+                                  style={{ width: `${st.pct}%` }}
+                                />
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Card 2: Top bán chạy & Cảnh báo tồn kho */}
+                      <div className="grid flex-1 gap-3 overflow-y-auto rounded-3xl border border-white/10 bg-[#121620] p-4 sm:grid-cols-2">
+                        <div className="space-y-2">
+                          <p className="text-[11px] font-bold uppercase tracking-wider text-cyan-400">
+                            Top bán chạy
+                          </p>
+                          <div className="space-y-1.5 text-[11px]">
+                            {dashboardStats.topProducts.length === 0 ? (
+                              <p className="text-slate-500">Chưa có dữ liệu.</p>
+                            ) : (
+                              dashboardStats.topProducts.map((tp, idx) => (
+                                <div
+                                  key={tp.name}
+                                  className="flex items-center justify-between gap-1.5 rounded-lg bg-[#090B10] px-2.5 py-1.5"
+                                >
+                                  <span className="min-w-0 truncate text-slate-200">
+                                    <strong className="mr-1 text-cyan-400">#{idx + 1}</strong>
+                                    {tp.name}
+                                  </span>
+                                  <span className="shrink-0 font-bold text-emerald-400 tabular-nums">
+                                    {tp.qty}
+                                  </span>
+                                </div>
+                              ))
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between">
+                            <p className="text-[11px] font-bold uppercase tracking-wider text-amber-300">
+                              Sắp hết hàng (≤ 3)
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => setActiveTab("PRODUCTS")}
+                              className="text-[10px] font-semibold text-cyan-400 hover:underline"
+                            >
+                              Mở kho →
+                            </button>
+                          </div>
+                          <div className="space-y-1.5 text-[11px]">
+                            {dashboardStats.lowStock.length === 0 ? (
+                              <p className="text-emerald-400">Kho đang ổn định.</p>
+                            ) : (
+                              dashboardStats.lowStock.map((ls) => (
+                                <div
+                                  key={ls.id}
+                                  className="flex items-center justify-between gap-1.5 rounded-lg bg-[#090B10] px-2.5 py-1.5"
+                                >
+                                  <span className="min-w-0 truncate text-slate-300">
+                                    {ls.name}
+                                  </span>
+                                  <span className="shrink-0 rounded bg-rose-500/15 px-1.5 py-0.5 font-bold text-rose-300 tabular-nums">
+                                    {ls.stock}
+                                  </span>
+                                </div>
+                              ))
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 </div>
               )}
@@ -1278,19 +1625,6 @@ export default function AdminDashboardPage() {
                                       Đặt ảnh chính
                                     </button>
                                   )}
-                                  <button
-                                    type="button"
-                                    aria-label="Xóa ảnh"
-                                    disabled={isSubmitting}
-                                    onClick={() => {
-                                      if (confirm("Xóa ảnh này?")) {
-                                        sendPatch({ action: "DELETE_PRODUCT_IMAGE", imageId: img.id });
-                                      }
-                                    }}
-                                    className="rounded p-1 text-rose-400 hover:bg-rose-500/10"
-                                  >
-                                    <Trash2 className="h-3.5 w-3.5" />
-                                  </button>
                                 </div>
                               </div>
                             ))}
@@ -1362,20 +1696,6 @@ export default function AdminDashboardPage() {
                                   <span className="text-slate-300">
                                     {formatVND(vr.price)} • Tồn: {vr.stock_quantity}
                                   </span>
-                                  {mp.product_variants.length > 1 && (
-                                    <button
-                                      type="button"
-                                      aria-label={`Xóa biến thể ${vr.variant_name ?? ""}`}
-                                      onClick={() => {
-                                        if (confirm(`Xóa phiên bản "${vr.variant_name}"?`)) {
-                                          sendPatch({ action: "DELETE_VARIANT", variantId: vr.id });
-                                        }
-                                      }}
-                                      className="text-rose-400 hover:text-rose-300"
-                                    >
-                                      <Trash2 className="h-3.5 w-3.5" />
-                                    </button>
-                                  )}
                                 </div>
                               </div>
                             ))}
@@ -1594,16 +1914,26 @@ export default function AdminDashboardPage() {
                                     </button>
                                     <button
                                       type="button"
-                                      aria-label={`Xóa ${p.name}`}
-                                      onClick={() => {
-                                        if (confirm(`Xóa sản phẩm "${p.name}"?`)) {
-                                          sendPatch({ action: "DELETE_PRODUCT", productId: p.id });
-                                        }
-                                      }}
-                                      className="rounded-lg border border-rose-500/20 bg-rose-500/10 p-1.5 text-rose-300 hover:bg-rose-500/20"
-                                      title="Xóa"
+                                      aria-label={p.is_active === false ? `Mở bán ${p.name}` : `Khóa ${p.name}`}
+                                      onClick={() =>
+                                        sendPatch({
+                                          action: "TOGGLE_PRODUCT",
+                                          productId: p.id,
+                                          isActive: p.is_active === false,
+                                        })
+                                      }
+                                      className={`rounded-lg border p-1.5 transition ${
+                                        p.is_active === false
+                                          ? "border-emerald-500/30 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25"
+                                          : "border-amber-500/25 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20"
+                                      }`}
+                                      title={p.is_active === false ? "Mở bán lại" : "Khóa / Ẩn sản phẩm"}
                                     >
-                                      <Trash2 className="h-3.5 w-3.5" />
+                                      {p.is_active === false ? (
+                                        <Unlock className="h-3.5 w-3.5" />
+                                      ) : (
+                                        <Lock className="h-3.5 w-3.5" />
+                                      )}
                                     </button>
                                   </div>
                                 </td>
@@ -1626,25 +1956,70 @@ export default function AdminDashboardPage() {
                       : data.products.length;
                     const totalPages = Math.max(1, Math.ceil(total / 12));
                     if (totalPages <= 1) return null;
+
+                    const goToProdPage = (nextPage: number) => {
+                      const clamped = Math.max(1, Math.min(totalPages, nextPage));
+                      setProdPage(clamped);
+                      if (typeof window !== "undefined") {
+                        window.scrollTo({ top: 0, behavior: "smooth" });
+                      }
+                    };
+
+                    const pageItems: (number | "ellipsis-left" | "ellipsis-right")[] = [];
+                    if (totalPages <= 7) {
+                      for (let i = 1; i <= totalPages; i++) pageItems.push(i);
+                    } else {
+                      pageItems.push(1);
+                      if (prodPage > 3) pageItems.push("ellipsis-left");
+                      const start = Math.max(2, prodPage - 1);
+                      const end = Math.min(totalPages - 1, prodPage + 1);
+                      for (let i = start; i <= end; i++) pageItems.push(i);
+                      if (prodPage < totalPages - 2) pageItems.push("ellipsis-right");
+                      pageItems.push(totalPages);
+                    }
+
                     return (
-                      <div className="flex items-center justify-between text-xs text-slate-400">
+                      <div className="flex flex-wrap items-center justify-between gap-3 pt-1 text-xs text-slate-400">
                         <span>
-                          Trang {prodPage}/{totalPages} ({total} sản phẩm)
+                          Trang <strong className="text-white">{prodPage}</strong>/{totalPages} ({total} sản phẩm)
                         </span>
-                        <div className="flex gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
                           <button
                             type="button"
                             disabled={prodPage <= 1}
-                            onClick={() => setProdPage((p) => Math.max(1, p - 1))}
-                            className="rounded-lg border border-white/10 px-3 py-1 disabled:opacity-40"
+                            onClick={() => goToProdPage(prodPage - 1)}
+                            className="rounded-lg border border-white/10 bg-[#121620] px-3 py-1.5 font-medium text-slate-200 transition hover:border-cyan-400/40 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
                           >
                             Trước
                           </button>
+
+                          {pageItems.map((item) =>
+                            typeof item === "number" ? (
+                              <button
+                                key={item}
+                                type="button"
+                                onClick={() => goToProdPage(item)}
+                                aria-current={prodPage === item ? "page" : undefined}
+                                className={`min-w-[32px] rounded-lg px-2.5 py-1.5 font-semibold tabular-nums transition ${
+                                  prodPage === item
+                                    ? "bg-cyan-400 text-slate-950 shadow-[0_0_16px_-4px_rgba(6,182,212,0.6)]"
+                                    : "border border-white/10 bg-[#121620] text-slate-300 hover:border-cyan-400/40 hover:text-white"
+                                }`}
+                              >
+                                {item}
+                              </button>
+                            ) : (
+                              <span key={item} className="px-1.5 text-slate-500">
+                                …
+                              </span>
+                            )
+                          )}
+
                           <button
                             type="button"
                             disabled={prodPage >= totalPages}
-                            onClick={() => setProdPage((p) => Math.min(totalPages, p + 1))}
-                            className="rounded-lg border border-white/10 px-3 py-1 disabled:opacity-40"
+                            onClick={() => goToProdPage(prodPage + 1)}
+                            className="rounded-lg border border-white/10 bg-[#121620] px-3 py-1.5 font-medium text-slate-200 transition hover:border-cyan-400/40 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
                           >
                             Sau
                           </button>
@@ -1797,16 +2172,6 @@ export default function AdminDashboardPage() {
                                   <button type="button" aria-label={`Sửa ${c.name}`} onClick={() => setEditingCat({ id: c.id, name: c.name })} className="text-slate-400 hover:text-cyan-400">
                                     <Pencil className="h-3.5 w-3.5" />
                                   </button>
-                                  <button
-                                    type="button"
-                                    aria-label={`Xóa ${c.name}`}
-                                    onClick={() => {
-                                      if (confirm(`Xóa danh mục "${c.name}"?`)) sendPatch({ action: "DELETE_CATEGORY", id: c.id });
-                                    }}
-                                    className="text-rose-400 hover:text-rose-300"
-                                  >
-                                    <Trash2 className="h-3.5 w-3.5" />
-                                  </button>
                                 </div>
                               </>
                             )}
@@ -1868,16 +2233,6 @@ export default function AdminDashboardPage() {
                                 <div className="flex gap-1.5">
                                   <button type="button" aria-label={`Sửa ${b.name}`} onClick={() => setEditingBrand({ id: b.id, name: b.name })} className="text-slate-400 hover:text-cyan-400">
                                     <Pencil className="h-3.5 w-3.5" />
-                                  </button>
-                                  <button
-                                    type="button"
-                                    aria-label={`Xóa ${b.name}`}
-                                    onClick={() => {
-                                      if (confirm(`Xóa hãng "${b.name}"?`)) sendPatch({ action: "DELETE_BRAND", id: b.id });
-                                    }}
-                                    className="text-rose-400 hover:text-rose-300"
-                                  >
-                                    <Trash2 className="h-3.5 w-3.5" />
                                   </button>
                                 </div>
                               </>
@@ -1949,10 +2304,25 @@ export default function AdminDashboardPage() {
 
               {activeTab === "BANNERS" && (
                 <div className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <h2 className="font-display text-2xl font-bold text-white">
-                      Quản Lý Banner ({data.banners.length})
-                    </h2>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h2 className="font-display text-2xl font-bold text-white">
+                        Quản Lý Banner ({data.banners.length})
+                      </h2>
+                      <p className="mt-0.5 text-xs text-slate-400">
+                        Đang bật:{" "}
+                        <strong
+                          className={
+                            data.banners.filter((b) => b.is_active).length >= 3
+                              ? "text-emerald-400"
+                              : "text-amber-300"
+                          }
+                        >
+                          {data.banners.filter((b) => b.is_active).length}
+                        </strong>{" "}
+                        / tối thiểu 3 banner trên Trang chủ (banner đã ẩn sẽ không hiển thị).
+                      </p>
+                    </div>
                     <button
                       type="button"
                       onClick={() => setShowAddBanner(!showAddBanner)}
@@ -2112,23 +2482,37 @@ export default function AdminDashboardPage() {
                                 </p>
                               </div>
                               <div className="flex items-center gap-2">
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    sendPatch({
-                                      action: "TOGGLE_BANNER",
-                                      bannerId: b.id,
-                                      isActive: !b.is_active,
-                                    })
-                                  }
-                                  className={`rounded-lg px-3 py-1 font-bold ${
-                                    b.is_active
-                                      ? "bg-emerald-500/20 text-emerald-300"
-                                      : "bg-slate-700/40 text-slate-400"
-                                  }`}
-                                >
-                                  {b.is_active ? "Đang hiện" : "Đã ẩn"}
-                                </button>
+                                {(() => {
+                                  const activeCount = data.banners.filter((x) => x.is_active).length;
+                                  const lockHide = Boolean(b.is_active) && activeCount <= 3;
+                                  return (
+                                    <button
+                                      type="button"
+                                      disabled={lockHide || isSubmitting}
+                                      title={
+                                        lockHide
+                                          ? "Cần giữ tối thiểu 3 banner đang bật trên Trang chủ"
+                                          : b.is_active
+                                            ? "Ẩn banner này"
+                                            : "Bật hiển thị banner này"
+                                      }
+                                      onClick={() =>
+                                        sendPatch({
+                                          action: "TOGGLE_BANNER",
+                                          bannerId: b.id,
+                                          isActive: !b.is_active,
+                                        })
+                                      }
+                                      className={`rounded-lg px-3 py-1 font-bold transition disabled:cursor-not-allowed disabled:opacity-60 ${
+                                        b.is_active
+                                          ? "bg-emerald-500/20 text-emerald-300"
+                                          : "bg-slate-700/40 text-slate-400 hover:text-white"
+                                      }`}
+                                    >
+                                      {b.is_active ? "Đang hiện" : "Đã ẩn"}
+                                    </button>
+                                  );
+                                })()}
                                 <button
                                   type="button"
                                   aria-label={`Sửa banner ${b.title}`}
@@ -2145,18 +2529,6 @@ export default function AdminDashboardPage() {
                                   className="rounded-lg border border-white/10 p-1.5 text-slate-300 hover:text-cyan-400"
                                 >
                                   <Pencil className="h-3.5 w-3.5" />
-                                </button>
-                                <button
-                                  type="button"
-                                  aria-label={`Xóa banner ${b.title}`}
-                                  onClick={() => {
-                                    if (confirm(`Xóa banner "${b.title}"?`)) {
-                                      sendPatch({ action: "DELETE_BANNER", bannerId: b.id });
-                                    }
-                                  }}
-                                  className="rounded-lg border border-rose-500/20 bg-rose-500/10 p-1.5 text-rose-300"
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
                                 </button>
                               </div>
                             </>
@@ -2339,18 +2711,6 @@ export default function AdminDashboardPage() {
                                 >
                                   <Pencil className="h-3.5 w-3.5" />
                                 </button>
-                                <button
-                                  type="button"
-                                  aria-label={`Xóa voucher ${v.code}`}
-                                  onClick={() => {
-                                    if (confirm(`Xóa voucher "${v.code}"?`)) {
-                                      sendPatch({ action: "DELETE_VOUCHER", voucherId: v.id });
-                                    }
-                                  }}
-                                  className="text-rose-400 hover:text-rose-300"
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                </button>
                               </div>
                             </div>
                             <p className="font-semibold text-white">{v.title}</p>
@@ -2416,18 +2776,6 @@ export default function AdminDashboardPage() {
                                 >
                                   {r.status === "PUBLISHED" ? "Đang hiện" : "Đã ẩn"}
                                 </button>
-                                <button
-                                  type="button"
-                                  aria-label={`Xóa đánh giá ${r.id}`}
-                                  onClick={() => {
-                                    if (confirm("Xóa đánh giá này?")) {
-                                      sendPatch({ action: "DELETE_REVIEW", reviewId: r.id });
-                                    }
-                                  }}
-                                  className="rounded-lg border border-rose-500/20 bg-rose-500/10 p-1.5 text-rose-300"
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                </button>
                               </div>
                             </div>
 
@@ -2479,6 +2827,343 @@ export default function AdminDashboardPage() {
                       })
                     )}
                   </div>
+                </div>
+              )}
+
+              {/* ======================= TAB: CHAT KHÁCH HÀNG ======================= */}
+              {activeTab === "CHAT" && (
+                <div className="space-y-6">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h2 className="font-display text-2xl font-bold text-white">
+                        Chat Trực Tiếp Với Khách Hàng
+                      </h2>
+                      <p className="text-xs text-slate-400">
+                        Hỗ trợ tư vấn mô hình, kiểm tra slot Pre-order & trả lời tin nhắn từ Storefront.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => loadAdminData()}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#121620] px-3.5 py-2 text-xs font-semibold text-slate-200 hover:border-cyan-400/40 hover:text-cyan-300"
+                    >
+                      <RefreshCw className="h-3.5 w-3.5" />
+                      Làm mới tin nhắn
+                    </button>
+                  </div>
+
+                  {chatThreads.length === 0 ? (
+                    <div className="rounded-3xl border border-white/10 bg-[#121620] p-12 text-center">
+                      <MessageCircle className="mx-auto mb-3 h-10 w-10 text-slate-500" />
+                      <p className="text-sm font-semibold text-white">
+                        Chưa có hội thoại nào từ khách hàng
+                      </p>
+                      <p className="mt-1 text-xs text-slate-400">
+                        Khi người mua nhắn tin từ bong bóng chat ở trang chủ/sản phẩm, hội thoại sẽ xuất hiện tại đây. (Lưu ý: đã chạy{" "}
+                        <code className="rounded bg-white/10 px-1.5 py-0.5 text-cyan-300">
+                          supabase/chat_setup.sql
+                        </code>{" "}
+                        trên Supabase).
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="grid gap-5 lg:grid-cols-[320px_1fr]">
+                      {/* Danh sách hội thoại */}
+                      <div className="space-y-2 rounded-3xl border border-white/10 bg-[#121620] p-3">
+                        <p className="px-2 py-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                          Hội thoại ({chatThreads.length})
+                        </p>
+                        <div className="max-h-[540px] space-y-1.5 overflow-y-auto pr-1">
+                          {chatThreads.map((thread) => {
+                            const isSelected = activeChatThread?.userId === thread.userId;
+                            const lastMsg = thread.messages[thread.messages.length - 1];
+                            return (
+                              <button
+                                key={thread.userId}
+                                type="button"
+                                onClick={() => {
+                                  setSelectedChatUserId(thread.userId);
+                                  if (thread.unreadCount > 0) {
+                                    sendPatch({
+                                      action: "MARK_CHAT_READ",
+                                      targetUserId: thread.userId,
+                                    });
+                                  }
+                                }}
+                                className={`w-full rounded-2xl border p-3 text-left transition-all ${
+                                  isSelected
+                                    ? "border-cyan-400/50 bg-cyan-500/10"
+                                    : "border-white/[0.06] bg-[#0B0E14] hover:border-white/15"
+                                }`}
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="truncate text-sm font-bold text-white">
+                                    {thread.name}
+                                  </span>
+                                  {thread.unreadCount > 0 && (
+                                    <span className="rounded-full bg-rose-500 px-2 py-0.5 text-[10px] font-bold text-white">
+                                      {thread.unreadCount} mới
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="truncate text-[11px] text-slate-400">
+                                  {thread.email}
+                                </p>
+                                {lastMsg && (
+                                  <p className="mt-1.5 truncate text-xs text-slate-300">
+                                    {lastMsg.sender_role === "ADMIN" ? "Shop: " : ""}
+                                    {lastMsg.message}
+                                  </p>
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {/* Khung chat chi tiết */}
+                      <div className="flex h-[600px] flex-col rounded-3xl border border-white/10 bg-[#121620]">
+                        {activeChatThread ? (
+                          <>
+                            <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
+                              <div>
+                                <h3 className="font-bold text-white">
+                                  {activeChatThread.name}
+                                </h3>
+                                <p className="text-xs text-slate-400">
+                                  {activeChatThread.email}
+                                </p>
+                              </div>
+                              {activeChatThread.unreadCount > 0 && (
+                                <button
+                                  type="button"
+                                  disabled={isSubmitting}
+                                  onClick={() =>
+                                    sendPatch({
+                                      action: "MARK_CHAT_READ",
+                                      targetUserId: activeChatThread.userId,
+                                    })
+                                  }
+                                  className="rounded-xl border border-cyan-400/30 bg-cyan-500/10 px-3 py-1.5 text-xs font-semibold text-cyan-300 hover:bg-cyan-500/20"
+                                >
+                                  Đánh dấu đã đọc
+                                </button>
+                              )}
+                            </div>
+
+                            <div className="flex-1 space-y-3 overflow-y-auto p-5">
+                              {activeChatThread.messages.map((m) => {
+                                const fromAdmin = m.sender_role === "ADMIN";
+                                const ctx = m.product_context;
+                                return (
+                                  <div
+                                    key={m.id}
+                                    className={`flex ${
+                                      fromAdmin ? "justify-end" : "justify-start"
+                                    }`}
+                                  >
+                                    <div
+                                      className={`max-w-[78%] space-y-2 rounded-2xl px-4 py-2.5 text-xs leading-relaxed ${
+                                        fromAdmin
+                                          ? "bg-gradient-to-r from-cyan-500 to-blue-600 font-medium text-slate-950"
+                                          : "border border-white/10 bg-[#0B0E14] text-slate-100"
+                                      }`}
+                                    >
+                                      {ctx && (
+                                        <a
+                                          href={`/products/${ctx.slug}`}
+                                          target="_blank"
+                                          rel="noreferrer"
+                                          className={`flex items-center gap-2.5 rounded-xl border p-2 transition ${
+                                            fromAdmin
+                                              ? "border-slate-950/15 bg-slate-950/10 hover:bg-slate-950/15"
+                                              : "border-white/10 bg-[#121620] hover:border-cyan-400/40"
+                                          }`}
+                                        >
+                                          {ctx.image && (
+                                            /* eslint-disable-next-line @next/next/no-img-element */
+                                            <img
+                                              src={ctx.image}
+                                              alt={ctx.name}
+                                              className="h-10 w-10 shrink-0 rounded-lg object-cover"
+                                            />
+                                          )}
+                                          <div className="min-w-0 flex-1">
+                                            <p className="truncate text-[11px] font-bold">
+                                              {ctx.name}
+                                            </p>
+                                            <p className="truncate text-[10px] opacity-80">
+                                              {ctx.variantLabel ? `${ctx.variantLabel} • ` : ""}
+                                              {ctx.price !== undefined ? formatVND(ctx.price) : ""}
+                                            </p>
+                                          </div>
+                                          <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-70" />
+                                        </a>
+                                      )}
+                                      <p className="whitespace-pre-wrap">{m.message}</p>
+                                      <p
+                                        className={`mt-1 text-[10px] ${
+                                          fromAdmin ? "text-slate-900/70" : "text-slate-500"
+                                        }`}
+                                      >
+                                        {new Date(m.created_at).toLocaleString("vi-VN")}
+                                      </p>
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+
+                            {adminChatPickerOpen && (
+                              <div className="border-t border-white/10 bg-[#0B0E14] p-3">
+                                <div className="mb-2 flex items-center justify-between gap-2">
+                                  <input
+                                    type="text"
+                                    value={adminChatPickerSearch}
+                                    onChange={(e) => setAdminChatPickerSearch(e.target.value)}
+                                    placeholder="Tìm sản phẩm để gợi ý cho khách..."
+                                    className="flex-1 rounded-xl border border-white/10 bg-[#121620] px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:border-cyan-400 focus:outline-none"
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() => setAdminChatPickerOpen(false)}
+                                    className="rounded-lg border border-white/10 px-2.5 py-1.5 text-xs text-slate-400 hover:text-white"
+                                  >
+                                    Đóng
+                                  </button>
+                                </div>
+                                <div className="grid max-h-36 gap-1.5 overflow-y-auto sm:grid-cols-2">
+                                  {(data?.products ?? [])
+                                    .filter((p) => {
+                                      const q = adminChatPickerSearch.trim().toLowerCase();
+                                      return !q || p.name.toLowerCase().includes(q);
+                                    })
+                                    .slice(0, 8)
+                                    .map((p) => {
+                                      const primaryImg =
+                                        p.product_images?.find((img) => img.is_primary)
+                                          ?.image_url ?? p.product_images?.[0]?.image_url;
+                                      const firstVar = p.product_variants?.[0];
+                                      return (
+                                        <button
+                                          key={p.id}
+                                          type="button"
+                                          onClick={() => {
+                                            setAdminChatProduct({
+                                              slug: p.slug,
+                                              name: p.name,
+                                              image: primaryImg,
+                                              variantLabel: firstVar?.variant_name,
+                                              price: firstVar?.price,
+                                            });
+                                            setAdminChatPickerOpen(false);
+                                          }}
+                                          className="flex items-center gap-2 rounded-xl border border-white/10 bg-[#121620] p-2 text-left hover:border-cyan-400/50"
+                                        >
+                                          {primaryImg && (
+                                            /* eslint-disable-next-line @next/next/no-img-element */
+                                            <img
+                                              src={primaryImg}
+                                              alt={p.name}
+                                              className="h-8 w-8 shrink-0 rounded-lg object-cover"
+                                            />
+                                          )}
+                                          <div className="min-w-0 flex-1">
+                                            <p className="truncate text-xs font-semibold text-white">
+                                              {p.name}
+                                            </p>
+                                            {firstVar?.price !== undefined && (
+                                              <p className="text-[10px] text-cyan-400">
+                                                {formatVND(firstVar.price)}
+                                              </p>
+                                            )}
+                                          </div>
+                                        </button>
+                                      );
+                                    })}
+                                </div>
+                              </div>
+                            )}
+
+                            {adminChatProduct && (
+                              <div className="flex items-center justify-between gap-2 border-t border-white/10 bg-[#0B0E14] px-4 py-2">
+                                <div className="flex min-w-0 items-center gap-2">
+                                  {adminChatProduct.image && (
+                                    /* eslint-disable-next-line @next/next/no-img-element */
+                                    <img
+                                      src={adminChatProduct.image}
+                                      alt={adminChatProduct.name}
+                                      className="h-8 w-8 shrink-0 rounded-lg object-cover"
+                                    />
+                                  )}
+                                  <div className="min-w-0">
+                                    <p className="truncate text-xs font-bold text-cyan-300">
+                                      Đính kèm gợi ý: {adminChatProduct.name}
+                                    </p>
+                                  </div>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => setAdminChatProduct(null)}
+                                  className="text-xs text-slate-400 hover:text-white"
+                                >
+                                  Bỏ chọn
+                                </button>
+                              </div>
+                            )}
+
+                            <form
+                              onSubmit={async (e) => {
+                                e.preventDefault();
+                                const trimmed = chatReplyDraft.trim();
+                                if (!trimmed || !activeChatThread) return;
+                                const ok = await sendPatch({
+                                  action: "REPLY_CHAT",
+                                  targetUserId: activeChatThread.userId,
+                                  message: trimmed,
+                                  productContext: adminChatProduct,
+                                });
+                                if (ok) {
+                                  setChatReplyDraft("");
+                                  setAdminChatProduct(null);
+                                }
+                              }}
+                              className="flex items-center gap-2 border-t border-white/10 p-4"
+                            >
+                              <button
+                                type="button"
+                                title="Gợi ý sản phẩm cho khách"
+                                onClick={() => setAdminChatPickerOpen((v) => !v)}
+                                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2.5 text-xs font-semibold transition ${
+                                  adminChatPickerOpen
+                                    ? "border-cyan-400 bg-cyan-500/20 text-cyan-300"
+                                    : "border-white/10 bg-[#0B0E14] text-slate-300 hover:border-cyan-400/40 hover:text-cyan-300"
+                                }`}
+                              >
+                                <PackagePlus className="h-4 w-4" />
+                                <span className="hidden sm:inline">Gợi ý SP</span>
+                              </button>
+                              <input
+                                type="text"
+                                value={chatReplyDraft}
+                                onChange={(e) => setChatReplyDraft(e.target.value)}
+                                placeholder={`Nhắn trả lời ${activeChatThread.name}...`}
+                                className="flex-1 rounded-xl border border-white/10 bg-[#0B0E14] px-4 py-2.5 text-sm text-white placeholder-slate-500 focus:border-cyan-400 focus:outline-none"
+                              />
+                              <button
+                                type="submit"
+                                disabled={isSubmitting || !chatReplyDraft.trim()}
+                                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 px-4 py-2.5 text-sm font-bold text-slate-950 transition hover:brightness-110 disabled:opacity-50"
+                              >
+                                <Send className="h-4 w-4" />
+                                Gửi
+                              </button>
+                            </form>
+                          </>
+                        ) : null}
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
             </>

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { sanitizeProductContext, ChatProductContext } from "@/lib/chatContext";
 
 const ALLOWED_ORDER_STATUSES = new Set([
   "PENDING_PAYMENT",
@@ -70,7 +71,7 @@ export async function GET() {
   ] = await Promise.all([
     supabase
       .from("products")
-      .select("id, name, slug, scale, description, material, dimensions, release_date_text, category_id, brand_id, categories(name), brands(name), product_variants(id, variant_name, status, price, stock_quantity), product_images(id, image_url, is_primary, sort_order)")
+      .select("id, name, slug, scale, is_active, description, material, dimensions, release_date_text, category_id, brand_id, categories(name), brands(name), product_variants(id, variant_name, status, price, stock_quantity), product_images(id, image_url, is_primary, sort_order)")
       .order("created_at", { ascending: false }),
     supabase
       .from("orders")
@@ -90,6 +91,24 @@ export async function GET() {
     supabase.from("brands").select("id, name, slug").order("name", { ascending: true }),
   ]);
 
+  let supportMessages: {
+    id: string;
+    user_id: string;
+    sender_role: string;
+    message: string;
+    product_context: ChatProductContext | null;
+    is_read: boolean;
+    created_at: string;
+  }[] = [];
+  const { data: chatData, error: chatErr } = await supabase
+    .from("support_messages")
+    .select("id, user_id, sender_role, message, product_context, is_read, created_at")
+    .order("created_at", { ascending: true })
+    .limit(500);
+  if (!chatErr && chatData) {
+    supportMessages = chatData;
+  }
+
   return NextResponse.json({
     ok: true,
     currentUserId: user.id,
@@ -101,6 +120,7 @@ export async function GET() {
     reviews: reviews ?? [],
     categories: categories ?? [],
     brands: brands ?? [],
+    supportMessages,
   });
 }
 
@@ -354,24 +374,17 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ ok: true });
   }
 
-  if (body.action === "DELETE_PRODUCT") {
-    const { error } = await supabase.from("products").delete().eq("id", body.productId);
-    if (error) {
-      if (error.code === "23503") {
-        const { error: softErr } = await supabase
-          .from("products")
-          .update({ is_active: false })
-          .eq("id", body.productId);
-        if (!softErr) {
-          return NextResponse.json({
-            ok: true,
-            note: "Sản phẩm đã có đơn hàng nên được ẩn khỏi cửa hàng thay vì xóa cứng.",
-          });
-        }
-      }
-      return NextResponse.json({ error: error.message }, { status: 400 });
-    }
-    return NextResponse.json({ ok: true });
+  if (body.action === "TOGGLE_PRODUCT") {
+    const isActive = Boolean(body.isActive);
+    const { error } = await supabase
+      .from("products")
+      .update({ is_active: isActive })
+      .eq("id", body.productId);
+    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+    return NextResponse.json({
+      ok: true,
+      note: isActive ? "Đã mở bán sản phẩm trên cửa hàng." : "Đã khóa / ẩn sản phẩm khỏi cửa hàng.",
+    });
   }
 
   if (body.action === "SAVE_PRODUCT_IMAGE") {
@@ -406,15 +419,6 @@ export async function PATCH(request: Request) {
       .update({ is_primary: true, sort_order: 0 })
       .eq("id", imageId)
       .eq("product_id", productId);
-    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-    return NextResponse.json({ ok: true });
-  }
-
-  if (body.action === "DELETE_PRODUCT_IMAGE") {
-    const { error } = await supabase
-      .from("product_images")
-      .delete()
-      .eq("id", body.imageId);
     if (error) return NextResponse.json({ error: error.message }, { status: 400 });
     return NextResponse.json({ ok: true });
   }
@@ -461,25 +465,6 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ ok: true });
   }
 
-  if (body.action === "DELETE_VARIANT") {
-    const { error } = await supabase
-      .from("product_variants")
-      .delete()
-      .eq("id", body.variantId);
-    if (error) {
-      return NextResponse.json(
-        {
-          error:
-            error.code === "23503"
-              ? "Không thể xóa biến thể đã có trong đơn hàng."
-              : error.message,
-        },
-        { status: 400 }
-      );
-    }
-    return NextResponse.json({ ok: true });
-  }
-
   if (body.action === "CREATE_CATEGORY") {
     const name = String(body.name ?? "").trim();
     if (!name) return NextResponse.json({ error: "Tên danh mục không được trống." }, { status: 400 });
@@ -499,22 +484,6 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ ok: true });
   }
 
-  if (body.action === "DELETE_CATEGORY") {
-    const { error } = await supabase.from("categories").delete().eq("id", body.id);
-    if (error) {
-      return NextResponse.json(
-        {
-          error:
-            error.code === "23503"
-              ? "Không thể xóa danh mục đang có sản phẩm thuộc về nó."
-              : error.message,
-        },
-        { status: 400 }
-      );
-    }
-    return NextResponse.json({ ok: true });
-  }
-
   if (body.action === "CREATE_BRAND") {
     const name = String(body.name ?? "").trim();
     if (!name) return NextResponse.json({ error: "Tên hãng không được trống." }, { status: 400 });
@@ -531,22 +500,6 @@ export async function PATCH(request: Request) {
     if (!name) return NextResponse.json({ error: "Tên hãng không được trống." }, { status: 400 });
     const { error } = await supabase.from("brands").update({ name }).eq("id", body.id);
     if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-    return NextResponse.json({ ok: true });
-  }
-
-  if (body.action === "DELETE_BRAND") {
-    const { error } = await supabase.from("brands").delete().eq("id", body.id);
-    if (error) {
-      return NextResponse.json(
-        {
-          error:
-            error.code === "23503"
-              ? "Không thể xóa hãng đang có sản phẩm thuộc về nó."
-              : error.message,
-        },
-        { status: 400 }
-      );
-    }
     return NextResponse.json({ ok: true });
   }
 
@@ -587,12 +540,6 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ ok: true });
   }
 
-  if (body.action === "DELETE_VOUCHER") {
-    const { error } = await supabase.from("vouchers").delete().eq("id", body.voucherId);
-    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-    return NextResponse.json({ ok: true });
-  }
-
   if (body.action === "REPLY_REVIEW") {
     const reply = String(body.reply ?? "").trim();
     if (!reply) return NextResponse.json({ error: "Nội dung trả lời không được trống." }, { status: 400 });
@@ -612,12 +559,6 @@ export async function PATCH(request: Request) {
       .from("reviews")
       .update({ status: body.status === "HIDDEN" ? "HIDDEN" : "PUBLISHED" })
       .eq("id", body.reviewId);
-    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-    return NextResponse.json({ ok: true });
-  }
-
-  if (body.action === "DELETE_REVIEW") {
-    const { error } = await supabase.from("reviews").delete().eq("id", body.reviewId);
     if (error) return NextResponse.json({ error: error.message }, { status: 400 });
     return NextResponse.json({ ok: true });
   }
@@ -663,17 +604,64 @@ export async function PATCH(request: Request) {
   }
 
   if (body.action === "TOGGLE_BANNER") {
+    const nextActive = Boolean(body.isActive);
+    if (!nextActive) {
+      const { count } = await supabase
+        .from("banners")
+        .select("id", { count: "exact", head: true })
+        .eq("is_active", true);
+      if ((count ?? 0) <= 3) {
+        return NextResponse.json(
+          {
+            error:
+              "Trang chủ cần tối thiểu 3 banner đang bật. Vui lòng thêm hoặc bật banner khác trước khi ẩn.",
+          },
+          { status: 400 }
+        );
+      }
+    }
     const { error } = await supabase
       .from("banners")
-      .update({ is_active: Boolean(body.isActive) })
+      .update({ is_active: nextActive })
       .eq("id", body.bannerId);
     if (error) return NextResponse.json({ error: error.message }, { status: 400 });
     return NextResponse.json({ ok: true });
   }
 
-  if (body.action === "DELETE_BANNER") {
-    const { error } = await supabase.from("banners").delete().eq("id", body.bannerId);
+  if (body.action === "REPLY_CHAT") {
+    const targetUserId = String(body.targetUserId ?? "").trim();
+    const message = String(body.message ?? "").trim();
+    const productContext = sanitizeProductContext(body.productContext);
+    if (!targetUserId || !message || message.length > 1000) {
+      return NextResponse.json({ error: "Nội dung tin nhắn không hợp lệ." }, { status: 400 });
+    }
+    const { error } = await supabase.from("support_messages").insert({
+      user_id: targetUserId,
+      sender_role: "ADMIN",
+      message,
+      product_context: productContext,
+      is_read: true,
+    });
     if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+    await supabase
+      .from("support_messages")
+      .update({ is_read: true })
+      .eq("user_id", targetUserId)
+      .eq("sender_role", "CUSTOMER")
+      .eq("is_read", false);
+    return NextResponse.json({ ok: true });
+  }
+
+  if (body.action === "MARK_CHAT_READ") {
+    const targetUserId = String(body.targetUserId ?? "").trim();
+    if (targetUserId) {
+      await supabase
+        .from("support_messages")
+        .update({ is_read: true })
+        .eq("user_id", targetUserId)
+        .eq("sender_role", "CUSTOMER")
+        .eq("is_read", false);
+    }
     return NextResponse.json({ ok: true });
   }
 

@@ -25,6 +25,7 @@ export default function HomePage() {
   const {
     products,
     banners,
+    bannersLoaded,
     catalogSource,
     cart,
     cartOpen,
@@ -73,27 +74,27 @@ export default function HomePage() {
         onSearchChange={setSearchQuery}
       />
 
-      {/* ANIMATED DARK TECH-HUD HERO BANNER (Syncs with Supabase banners or fallback slides) */}
-      <AnimatedHudBanner banners={banners} />
+      {/* ANIMATED DARK TECH-HUD HERO BANNER (Syncs with Supabase banners) */}
+      <AnimatedHudBanner banners={banners} bannersLoaded={bannersLoaded} />
 
       {/* TRUST STRIP */}
-      <section className="mx-auto max-w-7xl px-4 pt-6 sm:px-6">
-        <div className="grid grid-cols-1 gap-3 rounded-2xl border border-white/[0.07] bg-[#121620]/70 p-4 sm:grid-cols-3">
-          <div className="flex items-center gap-3">
+      <section className="mx-auto max-w-7xl px-3 pt-4 sm:px-6 sm:pt-6">
+        <div className="flex gap-2.5 overflow-x-auto pb-1 sm:grid sm:grid-cols-3 sm:gap-3 sm:overflow-visible sm:rounded-2xl sm:border sm:border-white/[0.07] sm:bg-[#121620]/70 sm:p-4">
+          <div className="flex min-w-[215px] shrink-0 items-center gap-2.5 rounded-xl border border-white/[0.07] bg-[#121620]/80 p-3 sm:min-w-0 sm:border-0 sm:bg-transparent sm:p-0">
             <ShieldCheck className="h-5 w-5 shrink-0 text-cyan-400" />
             <div>
               <p className="text-xs font-bold text-white">100% Chính Hãng</p>
               <p className="text-[11px] text-slate-400">MISB nguyên seal từ hãng</p>
             </div>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-[215px] shrink-0 items-center gap-2.5 rounded-xl border border-white/[0.07] bg-[#121620]/80 p-3 sm:min-w-0 sm:border-0 sm:bg-transparent sm:p-0">
             <Clock className="h-5 w-5 shrink-0 text-amber-400" />
             <div>
               <p className="text-xs font-bold text-white">Cọc 30% Giữ Slot</p>
               <p className="text-[11px] text-slate-400">Theo dõi tiến độ minh bạch</p>
             </div>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-[215px] shrink-0 items-center gap-2.5 rounded-xl border border-white/[0.07] bg-[#121620]/80 p-3 sm:min-w-0 sm:border-0 sm:bg-transparent sm:p-0">
             <Truck className="h-5 w-5 shrink-0 text-emerald-400" />
             <div>
               <p className="text-xs font-bold text-white">Đóng Gói Double-Box</p>
@@ -104,8 +105,8 @@ export default function HomePage() {
       </section>
 
       {/* QUICK CATEGORIES & BRANDS */}
-      <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+      <section className="mx-auto max-w-7xl px-3 py-5 sm:px-6 sm:py-10">
+        <div className="flex gap-2.5 overflow-x-auto pb-2 sm:grid sm:grid-cols-3 sm:gap-3 sm:overflow-visible sm:pb-0 lg:grid-cols-5">
           {CATEGORIES.map((cat) => {
             const active = selectedCategory === cat.name;
             const realCount = products.filter(
@@ -118,17 +119,17 @@ export default function HomePage() {
                 onClick={() =>
                   setSelectedCategory(active ? "ALL" : cat.name)
                 }
-                className={`flex flex-col items-start rounded-2xl border p-4 text-left transition ${
+                className={`flex min-w-[148px] shrink-0 flex-col items-start rounded-2xl border p-3 text-left transition sm:min-w-0 sm:p-4 ${
                   active
                     ? "border-cyan-400 bg-cyan-500/15 shadow-[0_0_20px_-6px_rgba(6,182,212,0.5)]"
                     : "border-white/[0.08] bg-[#121620] hover:border-white/20 hover:bg-[#161B28]"
                 }`}
               >
-                <span className="font-display text-sm font-bold text-white">
+                <span className="font-display text-xs font-bold text-white sm:text-sm">
                   {cat.name}
                 </span>
-                <span className="mt-1 text-[11px] text-slate-400">{cat.tag}</span>
-                <span className="mt-2 text-xs font-semibold text-cyan-400 tabular-nums">
+                <span className="mt-0.5 line-clamp-1 text-[10px] text-slate-400 sm:mt-1 sm:text-[11px]">{cat.tag}</span>
+                <span className="mt-1.5 text-[11px] font-semibold text-cyan-400 tabular-nums sm:mt-2 sm:text-xs">
                   {realCount} mẫu →
                 </span>
               </button>
@@ -137,16 +138,16 @@ export default function HomePage() {
         </div>
 
         {/* Brand Marquee Strip */}
-        <div className="mt-6 flex flex-wrap items-center gap-2 border-y border-white/[0.06] py-4">
-          <span className="mr-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
-            Hãng phân phối:
+        <div className="mt-4 flex items-center gap-2 overflow-x-auto border-y border-white/[0.06] py-3 sm:mt-6 sm:flex-wrap sm:overflow-visible sm:py-4">
+          <span className="mr-1 shrink-0 text-[11px] font-semibold uppercase tracking-wider text-slate-500 sm:mr-2 sm:text-xs">
+            Hãng:
           </span>
           {BRANDS.map((b) => (
             <button
               key={b}
               type="button"
               onClick={() => setSearchQuery(b === searchQuery ? "" : b)}
-              className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
+              className={`shrink-0 rounded-lg border px-2.5 py-1 text-[11px] font-medium transition sm:px-3 sm:py-1.5 sm:text-xs ${
                 searchQuery === b
                   ? "border-cyan-400 bg-cyan-500/20 text-cyan-300"
                   : "border-white/[0.07] bg-white/[0.03] text-slate-300 hover:border-cyan-500/40 hover:text-cyan-300"
@@ -159,19 +160,19 @@ export default function HomePage() {
       </section>
 
       {/* MAIN PRODUCT SHOWCASE */}
-      <section id="showcase" className="mx-auto max-w-7xl px-4 pb-16 sm:px-6">
-        <div className="mb-8 flex flex-col justify-between gap-4 md:flex-row md:items-end">
+      <section id="showcase" className="mx-auto max-w-7xl px-3 pb-14 sm:px-6 sm:pb-16">
+        <div className="mb-5 flex flex-col justify-between gap-3 sm:mb-8 md:flex-row md:items-end md:gap-4">
           <div>
-            <h2 className="font-display text-2xl font-bold text-white sm:text-3xl">
+            <h2 className="font-display text-xl font-bold text-white sm:text-3xl">
               Kệ Trưng Bày <span className="text-cyan-400">AniMode</span>
             </h2>
-            <p className="mt-1 text-sm text-slate-400">
+            <p className="mt-0.5 text-xs text-slate-400 sm:mt-1 sm:text-sm">
               Chọn lọc những mẫu Figure, Gunpla và Resin đáng sưu tầm nhất
             </p>
           </div>
 
           {/* Filter Tabs */}
-          <div className="flex flex-wrap gap-2 rounded-xl border border-white/10 bg-[#121620] p-1.5">
+          <div className="flex gap-1.5 overflow-x-auto rounded-xl border border-white/10 bg-[#121620] p-1 sm:flex-wrap sm:gap-2 sm:p-1.5">
             {(
               [
                 { key: "ALL", label: "Tất cả" },
@@ -184,7 +185,7 @@ export default function HomePage() {
                 key={tab.key}
                 type="button"
                 onClick={() => setActiveTab(tab.key)}
-                className={`rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
+                className={`shrink-0 rounded-lg px-3 py-1.5 text-[11px] font-semibold transition sm:px-3.5 sm:py-2 sm:text-xs ${
                   activeTab === tab.key
                     ? "bg-cyan-400 text-slate-950 shadow-sm"
                     : "text-slate-300 hover:bg-white/5 hover:text-white"
@@ -216,7 +217,7 @@ export default function HomePage() {
           </div>
         ) : (
           <>
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-5 lg:grid-cols-4">
               {filteredProducts.slice(0, 16).map((product) => (
                 <ProductCard
                   key={product.id}

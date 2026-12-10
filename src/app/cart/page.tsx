@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Trash2,
   Plus,
@@ -20,6 +21,7 @@ import { CartDrawer } from "@/components/CartDrawer";
 import { FigureVisual } from "@/components/FigureVisual";
 
 export default function CartPage() {
+  const router = useRouter();
   const {
     cart,
     cartOpen,
@@ -30,7 +32,14 @@ export default function CartPage() {
     vouchers,
     appliedVoucherCode,
     setAppliedVoucherCode,
+    userRole,
   } = useStore();
+
+  useEffect(() => {
+    if (userRole === "ADMIN") {
+      router.replace("/admin");
+    }
+  }, [userRole, router]);
 
   const [voucherInput, setVoucherInput] = useState(appliedVoucherCode ?? "");
   const [voucherFeedback, setVoucherFeedback] = useState<string | null>(null);
@@ -80,7 +89,19 @@ export default function CartPage() {
           Kiểm tra lại danh sách mô hình và áp dụng Voucher trước khi thanh toán
         </p>
 
-        {cart.length === 0 ? (
+        {userRole === "ADMIN" ? (
+          <div className="mt-8 rounded-2xl border border-amber-400/30 bg-[#121620] p-10 text-center space-y-3">
+            <p className="text-sm font-semibold text-amber-300">
+              Tài khoản Quản trị viên (Admin) chỉ dùng để quản lý hệ thống, không thể đặt mua hàng.
+            </p>
+            <Link
+              href="/admin"
+              className="inline-flex rounded-xl bg-cyan-400 px-5 py-2.5 text-xs font-bold text-slate-950"
+            >
+              Về Trang Quản Trị (/admin) →
+            </Link>
+          </div>
+        ) : cart.length === 0 ? (
           <div className="mt-8 rounded-2xl border border-white/10 bg-[#121620] p-12 text-center">
             <p className="text-slate-400">Giỏ hàng của bạn đang trống.</p>
             <Link

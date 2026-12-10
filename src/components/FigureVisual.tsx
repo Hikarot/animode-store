@@ -54,15 +54,6 @@ export function FigureVisual({
         />
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#090B10]/70 via-transparent to-transparent" />
 
-        {!hasRealGallery && galleryIndex === 3 && (
-          <div className="pointer-events-none absolute inset-3 flex items-start justify-end rounded-xl border border-cyan-400/35">
-            <span className="m-2 flex items-center gap-1 rounded-md bg-emerald-500/90 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-950 shadow">
-              <ShieldCheck className="h-3 w-3" />
-              {product.condition} Seal Chính Hãng
-            </span>
-          </div>
-        )}
-
         {label && (
           <span className="absolute bottom-3 left-3 rounded-full border border-white/15 bg-black/65 px-3 py-1 text-[11px] text-slate-200 backdrop-blur-sm">
             {label}

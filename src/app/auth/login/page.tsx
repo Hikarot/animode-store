@@ -59,7 +59,7 @@ export default function LoginPage() {
         }
         const params = new URLSearchParams(window.location.search);
         const nextPath = params.get("next");
-        router.push(nextPath && nextPath.startsWith("/") ? nextPath : "/account");
+        router.push(nextPath && nextPath.startsWith("/") ? nextPath : "/");
         router.refresh();
       } else {
         const { data, error } = await supabase.auth.signUp({
@@ -71,7 +71,7 @@ export default function LoginPage() {
         });
         if (error) throw error;
         if (data.session) {
-          router.push("/account");
+          router.push("/");
           router.refresh();
         } else {
           setMessage({

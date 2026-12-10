@@ -13,6 +13,7 @@ import {
   X,
   Check,
   MessageSquare,
+  MessageCircle,
   Send,
 } from "lucide-react";
 import {
@@ -56,7 +57,10 @@ export default function ProductDetailPage({
     isLoggedIn,
     userId,
     userEmail,
+    userRole,
+    openChatWithProduct,
   } = useStore();
+  const isAdmin = userRole === "ADMIN";
 
   const foundProduct = products.find((p) => p.slug === slug);
   const product = foundProduct ?? products[0];
@@ -180,7 +184,7 @@ export default function ProductDetailPage({
         onOpenCart={() => setCartOpen(true)}
       />
 
-      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+      <main className="mx-auto max-w-7xl px-4 pb-24 pt-6 sm:px-6 sm:pt-8 lg:pb-10">
         {/* Breadcrumb */}
         <div className="mb-6 flex items-center gap-2 text-xs text-slate-400">
           <Link
@@ -196,7 +200,7 @@ export default function ProductDetailPage({
           <span className="truncate text-slate-200">{product.name}</span>
         </div>
 
-        <div className="grid gap-10 lg:grid-cols-12">
+        <div className="grid gap-6 lg:grid-cols-12 lg:gap-10">
           {/* LEFT: Gallery Showcase */}
           <div className="space-y-4 lg:col-span-6">
             <div className="group relative aspect-[4/5] overflow-hidden rounded-3xl border border-white/10 bg-[#121620]">
@@ -218,32 +222,46 @@ export default function ProductDetailPage({
             </div>
 
             {/* Thumbnails */}
-            <div className="grid grid-cols-4 gap-3">
-              {product.galleryLabels.map((label, idx) => (
-                <button
-                  key={`${label}-${idx}`}
-                  type="button"
-                  onClick={() => setSelectedGalleryIdx(idx)}
-                  className={`overflow-hidden rounded-xl border p-1.5 text-center transition ${
-                    selectedGalleryIdx === idx
-                      ? "border-cyan-400 bg-cyan-500/15 shadow-[0_0_16px_-4px_rgba(6,182,212,0.5)]"
-                      : "border-white/10 bg-[#121620] hover:border-white/25"
-                  }`}
-                >
-                  <div className="mb-1.5 h-16 w-full overflow-hidden rounded-lg">
-                    <FigureVisual
-                      product={product}
-                      size="sm"
-                      galleryIndex={idx}
-                      className="h-full w-full"
-                    />
-                  </div>
-                  <span className="block truncate text-[11px] font-medium text-slate-300">
-                    {label}
-                  </span>
-                </button>
-              ))}
-            </div>
+            {(() => {
+              const realCount =
+                product.galleryImages && product.galleryImages.length > 1
+                  ? product.galleryImages.length
+                  : 1;
+              const visibleLabels =
+                realCount > 1
+                  ? Array.from({ length: realCount }, (_, idx) =>
+                      product.galleryLabels[idx] ?? `Góc ${idx + 1}`
+                    )
+                  : [product.galleryLabels[0] ?? "Góc chính diện"];
+              return (
+                <div className="grid grid-cols-4 gap-3">
+                  {visibleLabels.map((label, idx) => (
+                    <button
+                      key={`${label}-${idx}`}
+                      type="button"
+                      onClick={() => setSelectedGalleryIdx(idx)}
+                      className={`overflow-hidden rounded-xl border p-1.5 text-center transition ${
+                        selectedGalleryIdx === idx
+                          ? "border-cyan-400 bg-cyan-500/15 shadow-[0_0_16px_-4px_rgba(6,182,212,0.5)]"
+                          : "border-white/10 bg-[#121620] hover:border-white/25"
+                      }`}
+                    >
+                      <div className="mb-1.5 h-16 w-full overflow-hidden rounded-lg">
+                        <FigureVisual
+                          product={product}
+                          size="sm"
+                          galleryIndex={idx}
+                          className="h-full w-full"
+                        />
+                      </div>
+                      <span className="block truncate text-[11px] font-medium text-slate-300">
+                        {label}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              );
+            })()}
           </div>
 
           {/* RIGHT: Info, Variants & Pre-order Box */}
@@ -359,13 +377,13 @@ export default function ProductDetailPage({
             </div>
 
             {/* CTA Buttons */}
-            <div className="flex gap-3">
+            <div className="flex flex-wrap gap-3">
               <button
                 type="button"
-                disabled={isSoldOut}
+                disabled={isSoldOut || isAdmin}
                 onClick={handleAddToCart}
-                className={`flex flex-1 items-center justify-center gap-2 rounded-xl py-4 text-sm font-bold uppercase tracking-wide transition ${
-                  isSoldOut
+                className={`flex min-w-[200px] flex-1 items-center justify-center gap-2 rounded-xl py-4 text-sm font-bold uppercase tracking-wide transition ${
+                  isSoldOut || isAdmin
                     ? "cursor-not-allowed bg-white/10 text-slate-500"
                     : isPreOrder
                       ? "bg-amber-400 text-slate-950 shadow-[0_0_24px_rgba(245,158,11,0.35)] hover:bg-amber-300"
@@ -373,25 +391,52 @@ export default function ProductDetailPage({
                 }`}
               >
                 <ShoppingBag className="h-4 w-4" />
-                {isSoldOut
-                  ? "Tạm hết hàng"
-                  : isPreOrder
-                    ? `Đặt cọc 30% (${formatVND(deposit)})`
-                    : "Thêm vào giỏ hàng"}
+                {isAdmin
+                  ? "Chế độ xem trước (Admin)"
+                  : isSoldOut
+                    ? "Tạm hết hàng"
+                    : isPreOrder
+                      ? `Đặt cọc 30% (${formatVND(deposit)})`
+                      : "Thêm vào giỏ hàng"}
               </button>
 
-              <button
-                type="button"
-                aria-label={wishlisted ? "Bỏ khỏi yêu thích" : "Thêm vào yêu thích"}
-                onClick={() => toggleWishlist(product.id)}
-                className={`flex w-14 items-center justify-center rounded-xl border transition ${
-                  wishlisted
-                    ? "border-rose-500/50 bg-rose-500/15 text-rose-400"
-                    : "border-white/15 bg-[#121620] text-slate-300 hover:border-rose-400/50 hover:text-rose-400"
-                }`}
-              >
-                <Heart className={`h-5 w-5 ${wishlisted ? "fill-current" : ""}`} />
-              </button>
+              {!isAdmin && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    openChatWithProduct({
+                      slug: product.slug,
+                      name: product.name,
+                      image:
+                        product.galleryImages?.[selectedGalleryIdx] ??
+                        product.galleryImages?.[0] ??
+                        product.imageUrl ??
+                        undefined,
+                      variantLabel: variant.name,
+                      price: variant.price,
+                    })
+                  }
+                  className="flex items-center justify-center gap-2 rounded-xl border border-cyan-500/40 bg-cyan-500/10 px-4 py-4 text-xs font-bold uppercase tracking-wide text-cyan-300 transition hover:bg-cyan-500/20"
+                >
+                  <MessageCircle className="h-4 w-4" />
+                  <span>Chat hỏi Shop</span>
+                </button>
+              )}
+
+              {!isAdmin && (
+                <button
+                  type="button"
+                  aria-label={wishlisted ? "Bỏ khỏi yêu thích" : "Thêm vào yêu thích"}
+                  onClick={() => toggleWishlist(product.id)}
+                  className={`flex w-14 items-center justify-center rounded-xl border transition ${
+                    wishlisted
+                      ? "border-rose-500/50 bg-rose-500/15 text-rose-400"
+                      : "border-white/15 bg-[#121620] text-slate-300 hover:border-rose-400/50 hover:text-rose-400"
+                  }`}
+                >
+                  <Heart className={`h-5 w-5 ${wishlisted ? "fill-current" : ""}`} />
+                </button>
+              )}
             </div>
 
             {/* Description & Specs Table */}
@@ -545,6 +590,55 @@ export default function ProductDetailPage({
               className="h-full w-full"
             />
           </div>
+        </div>
+      )}
+
+      {/* Mobile Sticky Bottom Action Bar */}
+      {!isAdmin && (
+        <div className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-2 border-t border-white/10 bg-[#090B10]/95 px-3 py-2.5 backdrop-blur-xl lg:hidden">
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[10px] text-slate-400">{variant.name}</p>
+            <p className="font-display text-sm font-bold text-white tabular-nums">
+              {formatVND(variant.price)}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() =>
+              openChatWithProduct({
+                slug: product.slug,
+                name: product.name,
+                image:
+                  product.galleryImages?.[selectedGalleryIdx] ??
+                  product.galleryImages?.[0] ??
+                  product.imageUrl ??
+                  undefined,
+                variantLabel: variant.name,
+                price: variant.price,
+              })
+            }
+            className="flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-cyan-500/40 bg-cyan-500/10 px-3 text-xs font-bold text-cyan-300"
+          >
+            <MessageCircle className="h-4 w-4" />
+            <span>Hỏi Shop</span>
+          </button>
+          <button
+            type="button"
+            disabled={isSoldOut}
+            onClick={handleAddToCart}
+            className={`flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl px-4 text-xs font-bold uppercase ${
+              isSoldOut
+                ? "cursor-not-allowed bg-white/10 text-slate-500"
+                : isPreOrder
+                  ? "bg-amber-400 text-slate-950"
+                  : "bg-cyan-400 text-slate-950"
+            }`}
+          >
+            <ShoppingBag className="h-4 w-4" />
+            <span>
+              {isSoldOut ? "Hết hàng" : isPreOrder ? "Cọc 30%" : "Thêm giỏ"}
+            </span>
+          </button>
         </div>
       )}
 

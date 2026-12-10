@@ -48,13 +48,20 @@ export async function POST(request: Request) {
 
     const { data: profile } = await supabase
       .from("profiles")
-      .select("is_locked")
+      .select("role, is_locked")
       .eq("id", user.id)
       .single();
 
     if (profile?.is_locked) {
       return NextResponse.json(
         { error: "Tài khoản của bạn đã bị khóa, không thể đặt hàng." },
+        { status: 403 }
+      );
+    }
+
+    if (profile?.role === "ADMIN") {
+      return NextResponse.json(
+        { error: "Tài khoản Quản trị viên không được phép đặt mua sản phẩm." },
         { status: 403 }
       );
     }
@@ -182,7 +189,7 @@ export async function POST(request: Request) {
 
     let voucherConsumed = false;
     const createdOrderIds: string[] = [];
-    const decrementedStocks: { variantId: string; prevStock: number; prevStatus: string }[] = [];
+    const decrementedStocks: { variantId: string; qty: number; prevStatus: string }[] = [];
     const createdOrders: {
       orderCode: string;
       orderType: "IN_STOCK" | "PRE_ORDER";
@@ -289,23 +296,29 @@ export async function POST(request: Request) {
       }
 
       for (const l of lines) {
-        const newStock = Math.max(0, l.variant.stock_quantity - l.quantity);
-        const { data: updatedVar, error: stockErr } = await supabase
-          .from("product_variants")
-          .update({
-            stock_quantity: newStock,
-            ...(newStock === 0 ? { status: "SOLD_OUT" } : {}),
-          })
-          .eq("id", l.variant.id)
-          .gte("stock_quantity", l.quantity)
-          .select("id");
+        const { data: decremented, error: stockErr } = await supabase.rpc(
+          "decrement_variant_stock",
+          {
+            p_variant_id: l.variant.id,
+            p_qty: l.quantity,
+          }
+        );
 
-        if (stockErr || !updatedVar || updatedVar.length === 0) {
+        if (stockErr) {
+          if (stockErr.code === "42883" || stockErr.code === "PGRST202") {
+            throw new Error(
+              "Chưa cài đặt hàm trừ kho trên Supabase. Vui lòng chạy file supabase/stock_rpc_setup.sql trong Supabase SQL Editor."
+            );
+          }
+          throw new Error(stockErr.message);
+        }
+
+        if (!decremented) {
           throw new Error(`Sản phẩm "${l.variant.variant_name}" vừa hết hàng/slot.`);
         }
         decrementedStocks.push({
           variantId: l.variant.id,
-          prevStock: l.variant.stock_quantity,
+          qty: l.quantity,
           prevStatus: l.variant.status,
         });
       }
@@ -333,10 +346,11 @@ export async function POST(request: Request) {
       await createGroupOrder("PRE_ORDER", preOrderLines, "VIETQR");
     } catch (groupErr) {
       for (const s of decrementedStocks) {
-        await supabase
-          .from("product_variants")
-          .update({ stock_quantity: s.prevStock, status: s.prevStatus })
-          .eq("id", s.variantId);
+        await supabase.rpc("restore_variant_stock", {
+          p_variant_id: s.variantId,
+          p_qty: s.qty,
+          p_order_type: s.prevStatus === "PRE_ORDER" ? "PRE_ORDER" : "IN_STOCK",
+        });
       }
       for (const oid of createdOrderIds) {
         await supabase.from("order_items").delete().eq("order_id", oid);
@@ -440,24 +454,12 @@ export async function PATCH(request: Request) {
         .eq("order_id", order.id);
 
       for (const item of orderItems ?? []) {
-        if (!item.variant_id) continue;
-        const { data: vRow } = await supabase
-          .from("product_variants")
-          .select("id, stock_quantity, status")
-          .eq("id", item.variant_id)
-          .single();
-        if (vRow) {
-          const restoredStock = (vRow.stock_quantity ?? 0) + (item.quantity ?? 0);
-          await supabase
-            .from("product_variants")
-            .update({
-              stock_quantity: restoredStock,
-              ...(vRow.status === "SOLD_OUT" && restoredStock > 0
-                ? { status: order.order_type === "PRE_ORDER" ? "PRE_ORDER" : "IN_STOCK" }
-                : {}),
-            })
-            .eq("id", vRow.id);
-        }
+        if (!item.variant_id || !item.quantity) continue;
+        await supabase.rpc("restore_variant_stock", {
+          p_variant_id: item.variant_id,
+          p_qty: item.quantity,
+          p_order_type: order.order_type,
+        });
       }
 
       return NextResponse.json({ ok: true });

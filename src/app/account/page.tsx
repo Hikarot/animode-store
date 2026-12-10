@@ -26,6 +26,10 @@ import {
   KeyRound,
   Save,
   Copy,
+  TrendingUp,
+  Wallet,
+  BarChart3,
+  CreditCard,
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
 import { formatVND } from "@/data/mockProducts";
@@ -115,8 +119,15 @@ export default function AccountPage() {
     isLoggedIn,
     userEmail,
     userId,
+    userRole,
     logout,
   } = useStore();
+
+  useEffect(() => {
+    if (userRole === "ADMIN") {
+      router.replace("/admin/profile");
+    }
+  }, [userRole, router]);
 
   const [activeTab, setActiveTab] = useState<AccountTab>("OVERVIEW");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -129,6 +140,64 @@ export default function AccountPage() {
   const [notifyingId, setNotifyingId] = useState<string | null>(null);
   const [notifiedIds, setNotifiedIds] = useState<string[]>([]);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
+  const [vnpayNotice, setVnpayNotice] = useState<{
+    type: "success" | "failed";
+    text: string;
+  } | null>(null);
+  const [vnpayPayingCode, setVnpayPayingCode] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const sp = new URLSearchParams(window.location.search);
+    const status = sp.get("vnpay");
+    if (!status) return;
+    const ordersParam = sp.get("orders");
+    const txnParam = sp.get("txn");
+    const reasonParam = sp.get("reason");
+    if (status === "success") {
+      setVnpayNotice({
+        type: "success",
+        text: `Thanh toán VNPay Sandbox thành công${ordersParam ? ` cho đơn ${ordersParam}` : ""}${txnParam ? ` (Mã GD: ${txnParam})` : ""}! Trạng thái đơn đã được tự động cập nhật.`,
+      });
+    } else if (status === "failed") {
+      setVnpayNotice({
+        type: "failed",
+        text: reasonParam || "Thanh toán VNPay Sandbox không thành công hoặc đã bị hủy.",
+      });
+    }
+  }, []);
+
+  const handlePayOrderWithVnpay = async (
+    orderCode: string,
+    phase: "DEPOSIT_OR_FULL" | "REMAINING_70"
+  ) => {
+    if (vnpayPayingCode) return;
+    setVnpayPayingCode(orderCode);
+    setVnpayNotice(null);
+    try {
+      const res = await fetch("/api/payments/vnpay/create", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderCodes: [orderCode], phase }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.paymentUrl) {
+        setVnpayNotice({
+          type: "failed",
+          text: json.error ?? "Không thể mở cổng VNPay Sandbox.",
+        });
+        return;
+      }
+      window.location.href = json.paymentUrl;
+    } catch {
+      setVnpayNotice({
+        type: "failed",
+        text: "Lỗi kết nối khi mở cổng VNPay Sandbox.",
+      });
+    } finally {
+      setVnpayPayingCode(null);
+    }
+  };
 
   // Profile & Settings states
   const [fullName, setFullName] = useState("");
@@ -314,6 +383,32 @@ export default function AccountPage() {
     [orders]
   );
 
+  const totalPaid = useMemo(
+    () =>
+      orders
+        .filter((o) => o.status !== "CANCELLED")
+        .reduce((s, o) => s + (o.paid_amount ?? (o.status === "COMPLETED" ? o.total_amount : o.status === "DEPOSIT_PAID" ? o.deposit_amount : 0)), 0),
+    [orders]
+  );
+
+  const paidPct = totalSpent > 0 ? Math.min(100, Math.round((totalPaid / totalSpent) * 100)) : 0;
+
+  const statusBreakdown = useMemo(() => {
+    const keys = [
+      { key: "PENDING_PAYMENT", label: "Chờ thanh toán", color: "bg-slate-400" },
+      { key: "DEPOSIT_PAID", label: "Đã cọc 30%", color: "bg-amber-400" },
+      { key: "PROCESSING", label: "Đang xử lý / Giao", color: "bg-cyan-400" },
+      { key: "ARRIVED_NOTIFY", label: "Hàng về (Chờ 70%)", color: "bg-rose-400" },
+      { key: "COMPLETED", label: "Hoàn tất", color: "bg-emerald-400" },
+      { key: "CANCELLED", label: "Đã hủy", color: "bg-slate-600" },
+    ];
+    return keys.map((k) => {
+      const count = orders.filter((o) => o.status === k.key).length;
+      const pct = orders.length > 0 ? Math.round((count / orders.length) * 100) : 0;
+      return { ...k, count, pct };
+    });
+  }, [orders]);
+
   const likedProducts = useMemo(() => {
     const list = products.filter((p) => wishlist.includes(p.id));
     if (!q) return list;
@@ -426,13 +521,22 @@ export default function AccountPage() {
           <p className="text-xs text-cyan-200">
             Chờ thanh toán cọc 30% ({formatVND(order.deposit_amount)}) qua VietQR.
           </p>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={vnpayPayingCode === order.order_code}
+              onClick={() => handlePayOrderWithVnpay(order.order_code, "DEPOSIT_OR_FULL")}
+              className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-r from-blue-500 to-cyan-400 px-3 py-1.5 text-xs font-bold text-slate-950 hover:brightness-110 disabled:opacity-50"
+            >
+              <CreditCard className="h-3.5 w-3.5" />
+              {vnpayPayingCode === order.order_code ? "Đang mở..." : "VNPay Sandbox"}
+            </button>
             <button
               type="button"
               onClick={() =>
                 setPayingOrderId(payingOrderId === order.id ? null : order.id)
               }
-              className="inline-flex items-center gap-1 rounded-lg bg-cyan-400 px-3 py-1.5 text-xs font-bold text-slate-950"
+              className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/40 bg-cyan-500/10 px-3 py-1.5 text-xs font-bold text-cyan-300"
             >
               <QrCode className="h-3.5 w-3.5" />
               {payingOrderId === order.id ? "Đóng QR" : "Quét VietQR cọc 30%"}
@@ -477,16 +581,27 @@ export default function AccountPage() {
               Mô hình đã về kho! Vui lòng thanh toán phần còn lại{" "}
               <strong className="text-white">{formatVND(order.remaining_amount)}</strong> để shop tiến hành giao hàng.
             </p>
-            <button
-              type="button"
-              onClick={() =>
-                setPayingOrderId(payingOrderId === order.id ? null : order.id)
-              }
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-amber-400 px-3 py-1.5 text-xs font-bold text-slate-950 hover:bg-amber-300"
-            >
-              <QrCode className="h-3.5 w-3.5" />
-              {payingOrderId === order.id ? "Đóng QR" : "Thanh toán 70% còn lại"}
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={vnpayPayingCode === order.order_code}
+                onClick={() => handlePayOrderWithVnpay(order.order_code, "REMAINING_70")}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-gradient-to-r from-blue-500 to-cyan-400 px-3 py-1.5 text-xs font-bold text-slate-950 hover:brightness-110 disabled:opacity-50"
+              >
+                <CreditCard className="h-3.5 w-3.5" />
+                {vnpayPayingCode === order.order_code ? "Đang mở..." : "VNPay Sandbox 70%"}
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setPayingOrderId(payingOrderId === order.id ? null : order.id)
+                }
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-amber-400 px-3 py-1.5 text-xs font-bold text-slate-950 hover:bg-amber-300"
+              >
+                <QrCode className="h-3.5 w-3.5" />
+                {payingOrderId === order.id ? "Đóng QR" : "Thanh toán 70% còn lại"}
+              </button>
+            </div>
           </div>
 
           {payingOrderId === order.id && (
@@ -552,14 +667,25 @@ export default function AccountPage() {
           {ORDER_STATUS_LABELS[order.status] ?? order.status}
         </span>
         {order.status === "PENDING_PAYMENT" && (
-          <button
-            type="button"
-            disabled={cancellingId === order.id}
-            onClick={() => handleCancelOrder(order.id, order.order_code)}
-            className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1 text-xs font-semibold text-rose-300 disabled:opacity-50"
-          >
-            Hủy đơn
-          </button>
+          <>
+            <button
+              type="button"
+              disabled={vnpayPayingCode === order.order_code}
+              onClick={() => handlePayOrderWithVnpay(order.order_code, "DEPOSIT_OR_FULL")}
+              className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-r from-blue-500 to-cyan-400 px-2.5 py-1 text-xs font-bold text-slate-950 hover:brightness-110 disabled:opacity-50"
+            >
+              <CreditCard className="h-3 w-3" />
+              VNPay Sandbox
+            </button>
+            <button
+              type="button"
+              disabled={cancellingId === order.id}
+              onClick={() => handleCancelOrder(order.id, order.order_code)}
+              className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1 text-xs font-semibold text-rose-300 disabled:opacity-50"
+            >
+              Hủy đơn
+            </button>
+          </>
         )}
       </div>
     </div>
@@ -607,7 +733,7 @@ export default function AccountPage() {
         onOpenCart={() => setCartOpen(true)}
       />
 
-      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+      <main className="mx-auto max-w-7xl px-3 py-5 sm:px-6 sm:py-8">
         {!isLoggedIn ? (
           <div className="rounded-3xl border border-white/10 bg-[#121620] p-10 text-center">
             <p className="text-sm text-slate-300">
@@ -621,9 +747,35 @@ export default function AccountPage() {
             </Link>
           </div>
         ) : (
-          <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:gap-6">
+            {/* Mobile Account Summary & Logout Bar */}
+            <div className="flex items-center justify-between gap-3 rounded-2xl border border-cyan-500/25 bg-[#121620] p-3.5 lg:hidden">
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="h-11 w-11 shrink-0 overflow-hidden rounded-xl border border-cyan-400/40 bg-[#090B10]">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={avatarUrl} alt={displayName} className="h-full w-full object-cover" />
+                </div>
+                <div className="min-w-0">
+                  <p className="truncate font-display text-sm font-bold text-white">
+                    {displayName}
+                  </p>
+                  <p className={`truncate text-[11px] font-semibold ${tier.color}`}>
+                    {tier.name}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-rose-500/35 bg-rose-500/15 px-3 py-2 text-xs font-bold text-rose-300 transition hover:bg-rose-500/25"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                <span>Đăng xuất</span>
+              </button>
+            </div>
+
             {/* Mobile Horizontal Menu */}
-            <div className="flex items-center gap-2 overflow-x-auto pb-1 lg:hidden">
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 lg:hidden">
               {menuGroups.flatMap((g) => g.items).map((item) => (
                 <button
                   key={item.key}
@@ -637,13 +789,24 @@ export default function AccountPage() {
                 >
                   {item.icon}
                   <span>{item.label}</span>
+                  {item.badge !== undefined && item.badge > 0 && (
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                        activeTab === item.key
+                          ? "bg-slate-950/20 text-slate-950"
+                          : "bg-cyan-500/20 text-cyan-300"
+                      }`}
+                    >
+                      {item.badge}
+                    </span>
+                  )}
                 </button>
               ))}
             </div>
 
             {/* FLOATING FROSTED-GLASS COLLAPSIBLE SIDEBAR */}
             <aside
-              className={`hidden shrink-0 flex-col rounded-3xl border border-white/10 bg-gradient-to-b from-[#161B28]/95 to-[#0D1017]/95 p-4 shadow-[0_24px_60px_-15px_rgba(0,0,0,0.85)] backdrop-blur-xl transition-all duration-300 lg:sticky lg:top-24 lg:flex ${
+              className={`relative z-20 hidden shrink-0 flex-col rounded-3xl border border-white/10 bg-gradient-to-b from-[#161B28]/95 to-[#0D1017]/95 p-4 shadow-[0_24px_60px_-15px_rgba(0,0,0,0.85)] backdrop-blur-xl transition-all duration-300 lg:sticky lg:top-24 lg:flex ${
                 sidebarCollapsed ? "w-20" : "w-72"
               }`}
             >
@@ -774,9 +937,8 @@ export default function AccountPage() {
                         <button
                           key={item.key}
                           type="button"
-                          title={item.label}
                           onClick={() => setActiveTab(item.key)}
-                          className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-xs transition ${
+                          className={`group relative flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-xs transition ${
                             sidebarCollapsed ? "justify-center px-0" : "justify-between"
                           } ${
                             active
@@ -799,6 +961,16 @@ export default function AccountPage() {
                               {item.badge}
                             </span>
                           )}
+                          {sidebarCollapsed && (
+                            <span className="pointer-events-none invisible absolute left-full top-1/2 z-50 ml-3 flex -translate-y-1/2 items-center gap-2 whitespace-nowrap rounded-xl border border-cyan-500/35 bg-[#121620]/95 px-3 py-1.5 text-xs font-semibold text-white opacity-0 shadow-[0_12px_30px_-8px_rgba(0,0,0,0.9)] backdrop-blur-xl transition-all duration-150 group-hover:visible group-hover:opacity-100">
+                              <span>{item.label}</span>
+                              {item.badge !== undefined && item.badge > 0 && (
+                                <span className="rounded-full bg-cyan-500/25 px-1.5 py-0.5 text-[10px] font-bold text-cyan-300">
+                                  {item.badge}
+                                </span>
+                              )}
+                            </span>
+                          )}
                         </button>
                       );
                     })}
@@ -809,14 +981,18 @@ export default function AccountPage() {
                 <div className="border-t border-white/10 pt-3">
                   <button
                     type="button"
-                    title="Đăng xuất"
                     onClick={handleLogout}
-                    className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-xs font-semibold text-rose-300 transition hover:bg-rose-500/10 ${
+                    className={`group relative flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-xs font-semibold text-rose-300 transition hover:bg-rose-500/10 ${
                       sidebarCollapsed ? "justify-center px-0" : ""
                     }`}
                   >
                     <LogOut className="h-4 w-4 shrink-0" />
                     {!sidebarCollapsed && <span>Đăng xuất</span>}
+                    {sidebarCollapsed && (
+                      <span className="pointer-events-none invisible absolute left-full top-1/2 z-50 ml-3 -translate-y-1/2 whitespace-nowrap rounded-xl border border-rose-500/35 bg-[#121620]/95 px-3 py-1.5 text-xs font-semibold text-rose-300 opacity-0 shadow-[0_12px_30px_-8px_rgba(0,0,0,0.9)] backdrop-blur-xl transition-all duration-150 group-hover:visible group-hover:opacity-100">
+                        Đăng xuất
+                      </span>
+                    )}
                   </button>
                 </div>
               </div>
@@ -824,6 +1000,24 @@ export default function AccountPage() {
 
             {/* MAIN BENTO WORKSPACE */}
             <div className="min-w-0 flex-1 space-y-6">
+              {vnpayNotice && (
+                <div
+                  className={`flex items-center justify-between gap-3 rounded-2xl border p-4 text-xs ${
+                    vnpayNotice.type === "success"
+                      ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-300"
+                      : "border-rose-500/35 bg-rose-500/10 text-rose-300"
+                  }`}
+                >
+                  <span>{vnpayNotice.text}</span>
+                  <button
+                    type="button"
+                    onClick={() => setVnpayNotice(null)}
+                    className="shrink-0 font-bold underline hover:text-white"
+                  >
+                    Đóng
+                  </button>
+                </div>
+              )}
               {loadingOrders ? (
                 <div className="flex h-64 items-center justify-center rounded-3xl border border-white/10 bg-[#121620]">
                   <Loader2 className="h-7 w-7 animate-spin text-cyan-400" />
@@ -884,7 +1078,7 @@ export default function AccountPage() {
                       </div>
 
                       {/* 4 Bento Stats Cards */}
-                      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                      <div className="grid grid-cols-2 gap-2.5 sm:gap-4 xl:grid-cols-4">
                         {[
                           { label: "Tổng đơn hàng", value: `${orders.length} đơn`, color: "text-cyan-400" },
                           { label: "Tổng giá trị đã đặt", value: formatVND(totalSpent), color: "text-emerald-400" },
@@ -893,10 +1087,10 @@ export default function AccountPage() {
                         ].map((card) => (
                           <div
                             key={card.label}
-                            className="rounded-2xl border border-white/[0.08] bg-[#121620] p-5 transition hover:-translate-y-0.5 hover:border-cyan-500/35"
+                            className="rounded-2xl border border-white/[0.08] bg-[#121620] p-3.5 transition hover:-translate-y-0.5 hover:border-cyan-500/35 sm:p-5"
                           >
-                            <p className="text-xs text-slate-400">{card.label}</p>
-                            <p className={`mt-2 font-display text-2xl font-bold tabular-nums ${card.color}`}>
+                            <p className="truncate text-[11px] text-slate-400 sm:text-xs">{card.label}</p>
+                            <p className={`mt-1.5 truncate font-display text-lg font-bold tabular-nums sm:mt-2 sm:text-2xl ${card.color}`}>
                               {card.value}
                             </p>
                           </div>
@@ -969,7 +1163,7 @@ export default function AccountPage() {
                           Chưa có mô hình yêu thích nào.
                         </div>
                       ) : (
-                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                        <div className="grid grid-cols-2 gap-2.5 sm:gap-4 xl:grid-cols-3">
                           {likedProducts.map((p) => (
                             <ProductCard
                               key={p.id}

@@ -34,14 +34,15 @@ const FALLBACK_HUD_BANNERS: BannerItem[] = [
 
 interface AnimatedHudBannerProps {
   banners: BannerItem[];
+  bannersLoaded?: boolean;
 }
 
-export function AnimatedHudBanner({ banners }: AnimatedHudBannerProps) {
-  const slides = banners.length > 0 ? banners : FALLBACK_HUD_BANNERS;
+export function AnimatedHudBanner({ banners, bannersLoaded = true }: AnimatedHudBannerProps) {
   const [activeIdx, setActiveIdx] = useState(0);
   const [paused, setPaused] = useState(false);
 
-  const safeIdx = activeIdx % slides.length;
+  const slides = banners.length > 0 ? banners : bannersLoaded ? [] : FALLBACK_HUD_BANNERS;
+  const safeIdx = slides.length > 0 ? activeIdx % slides.length : 0;
   const current = slides[safeIdx];
 
   useEffect(() => {
@@ -51,6 +52,10 @@ export function AnimatedHudBanner({ banners }: AnimatedHudBannerProps) {
     }, 3000);
     return () => clearInterval(timer);
   }, [slides.length, paused]);
+
+  if (slides.length === 0 || !current) {
+    return null;
+  }
 
   const goPrev = () => {
     setActiveIdx((prev) => (prev - 1 + slides.length) % slides.length);
@@ -64,12 +69,12 @@ export function AnimatedHudBanner({ banners }: AnimatedHudBannerProps) {
 
   return (
     <section
-      className="mx-auto max-w-7xl px-4 pt-6 sm:px-6 sm:pt-8"
+      className="mx-auto max-w-7xl px-3 pt-3 sm:px-6 sm:pt-8"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       aria-label="Hero Banner Showcase động"
     >
-      <div className="relative overflow-hidden rounded-3xl border border-cyan-500/35 bg-[#0D1017] shadow-[0_24px_70px_-20px_rgba(6,182,212,0.4)]">
+      <div className="relative overflow-hidden rounded-2xl border border-cyan-500/35 bg-[#0D1017] shadow-[0_24px_70px_-20px_rgba(6,182,212,0.4)] sm:rounded-3xl">
         {/* Diagonal brushed tech texture + scanlines */}
         <div
           className="pointer-events-none absolute inset-0 opacity-25"
@@ -91,7 +96,7 @@ export function AnimatedHudBanner({ banners }: AnimatedHudBannerProps) {
         <div className="pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-cyan-400/15 to-transparent animate-hud-sweep motion-reduce:animate-none" />
 
         {/* Concentric Rotating Radar HUD Rings (Right Side) */}
-        <div className="pointer-events-none absolute -right-16 top-1/2 -translate-y-1/2 opacity-25 sm:right-12">
+        <div className="pointer-events-none absolute -right-16 top-1/2 hidden -translate-y-1/2 opacity-25 sm:right-12 sm:block">
           <div className="relative flex h-80 w-80 items-center justify-center rounded-full border border-dashed border-cyan-400/50 animate-hud-spin-slow motion-reduce:animate-none">
             <div className="h-56 w-56 rounded-full border border-rose-500/40" />
             <div className="absolute h-32 w-32 rounded-full border border-cyan-300/60" />
@@ -107,43 +112,43 @@ export function AnimatedHudBanner({ banners }: AnimatedHudBannerProps) {
         {/* Slide Content */}
         <div
           key={current.id}
-          className="relative z-10 grid items-center gap-8 px-6 py-8 sm:px-10 sm:py-12 lg:grid-cols-12 lg:px-12 lg:py-14"
+          className="relative z-10 grid items-center gap-4 px-4 py-5 sm:gap-8 sm:px-10 sm:py-12 lg:grid-cols-12 lg:px-12 lg:py-14"
         >
           {/* Left: Tech HUD Typography & CTA */}
-          <div className="space-y-5 lg:col-span-7">
-            <div className="flex items-center justify-between gap-2 text-[11px] font-mono uppercase tracking-[0.2em] text-slate-400">
+          <div className="space-y-3 sm:space-y-5 lg:col-span-7">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono uppercase tracking-[0.16em] text-slate-400 sm:text-[11px] sm:tracking-[0.2em]">
               <span className="inline-flex items-center gap-1.5 text-cyan-400">
                 <Sparkles className="h-3.5 w-3.5" />
                 ANIMODE SHOWCASE • {current.position}
               </span>
-              <span className="rounded border border-white/15 bg-black/50 px-2.5 py-0.5 text-white tabular-nums">
+              <span className="rounded border border-white/15 bg-black/50 px-2 py-0.5 text-white tabular-nums sm:px-2.5">
                 {pad2(safeIdx + 1)} / {pad2(slides.length)}
               </span>
             </div>
 
-            <div className="border-y border-rose-500/50 py-4">
-              <h1 className="font-display text-2xl font-bold italic leading-[1.15] tracking-wide text-white sm:text-4xl lg:text-[42px]">
+            <div className="border-y border-rose-500/50 py-2.5 sm:py-4">
+              <h1 className="font-display text-xl font-bold italic leading-[1.15] tracking-wide text-white sm:text-4xl lg:text-[42px]">
                 {current.title}
               </h1>
             </div>
 
             {current.subtitle && (
-              <p className="max-w-xl text-sm font-medium leading-relaxed tracking-wide text-slate-300 sm:text-base">
+              <p className="line-clamp-2 max-w-xl text-xs font-medium leading-relaxed tracking-wide text-slate-300 sm:line-clamp-none sm:text-base">
                 {current.subtitle}
               </p>
             )}
 
-            <div className="flex flex-wrap items-center gap-3 pt-1">
+            <div className="flex flex-wrap items-center gap-2 pt-0.5 sm:gap-3 sm:pt-1">
               <Link
                 href={current.link_url ?? "/products"}
-                className="inline-flex items-center gap-2 rounded-xl bg-cyan-400 px-6 py-3 text-xs font-bold text-slate-950 shadow-[0_0_24px_rgba(6,182,212,0.45)] transition hover:bg-cyan-300 sm:text-sm"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-cyan-400 px-4 py-2.5 text-xs font-bold text-slate-950 shadow-[0_0_24px_rgba(6,182,212,0.45)] transition hover:bg-cyan-300 sm:gap-2 sm:px-6 sm:py-3 sm:text-sm"
               >
                 <span>Khám phá ngay</span>
-                <ArrowRight className="h-4 w-4" />
+                <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
               </Link>
               <a
                 href="#showcase"
-                className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] px-5 py-3 text-xs font-semibold text-white transition hover:border-cyan-400/50 hover:bg-white/[0.08] sm:text-sm"
+                className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] px-3.5 py-2.5 text-xs font-semibold text-white transition hover:border-cyan-400/50 hover:bg-white/[0.08] sm:px-5 sm:py-3 sm:text-sm"
               >
                 <span>Kệ Trưng Bày</span>
               </a>
@@ -174,7 +179,7 @@ export function AnimatedHudBanner({ banners }: AnimatedHudBannerProps) {
           {/* Right: 4:5 Uncropped Product Visual (object-contain prevents cutting heads/bases) */}
           <Link
             href={current.link_url ?? "/products"}
-            className="group relative mx-auto aspect-[4/5] w-full max-w-[290px] overflow-hidden rounded-2xl border border-cyan-400/40 bg-[#090B10] shadow-2xl sm:max-w-[330px] lg:col-span-5"
+            className="group relative mx-auto aspect-[4/5] w-full max-w-[180px] overflow-hidden rounded-2xl border border-cyan-400/40 bg-[#090B10] shadow-2xl sm:max-w-[330px] lg:col-span-5"
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
