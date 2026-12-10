@@ -9,10 +9,6 @@ import {
   Truck,
   CheckCircle2,
 } from "lucide-react";
-import {
-  CATEGORIES,
-  BRANDS,
-} from "@/data/mockProducts";
 import { useStore } from "@/context/StoreContext";
 import { Navbar } from "@/components/Navbar";
 import { ProductCard } from "@/components/ProductCard";
@@ -24,6 +20,8 @@ type TabFilter = "ALL" | "IN_STOCK" | "PRE_ORDER" | "CLOSING_SOON";
 export default function HomePage() {
   const {
     products,
+    categories,
+    brands,
     banners,
     bannersLoaded,
     catalogSource,
@@ -107,7 +105,7 @@ export default function HomePage() {
       {/* QUICK CATEGORIES & BRANDS */}
       <section className="mx-auto max-w-7xl px-3 py-5 sm:px-6 sm:py-10">
         <div className="flex gap-2.5 overflow-x-auto pb-2 sm:grid sm:grid-cols-3 sm:gap-3 sm:overflow-visible sm:pb-0 lg:grid-cols-5">
-          {CATEGORIES.map((cat) => {
+          {categories.map((cat) => {
             const active = selectedCategory === cat.name;
             const realCount = products.filter(
               (p) => p.category === cat.name
@@ -142,7 +140,7 @@ export default function HomePage() {
           <span className="mr-1 shrink-0 text-[11px] font-semibold uppercase tracking-wider text-slate-500 sm:mr-2 sm:text-xs">
             Hãng:
           </span>
-          {BRANDS.map((b) => (
+          {brands.map((b) => (
             <button
               key={b}
               type="button"

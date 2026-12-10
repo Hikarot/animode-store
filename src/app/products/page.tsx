@@ -3,11 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { SlidersHorizontal, RotateCcw, ChevronDown, Check } from "lucide-react";
-import {
-  CATEGORIES,
-  BRANDS,
-  ProductStatus,
-} from "@/data/mockProducts";
+import { ProductStatus } from "@/data/mockProducts";
 import { useStore } from "@/context/StoreContext";
 import { Navbar } from "@/components/Navbar";
 import { ProductCard } from "@/components/ProductCard";
@@ -113,6 +109,8 @@ export default function ProductsCatalogPage() {
   const router = useRouter();
   const {
     products,
+    categories,
+    brands,
     cart,
     cartOpen,
     setCartOpen,
@@ -305,7 +303,7 @@ export default function ProductsCatalogPage() {
                 >
                   Tất cả dòng mô hình
                 </button>
-                {CATEGORIES.map((c) => {
+                {categories.map((c) => {
                   const realCount = products.filter(
                     (p) => p.category === c.name
                   ).length;
@@ -364,7 +362,7 @@ export default function ProductsCatalogPage() {
                 onChange={setBrandFilter}
                 options={[
                   { value: "ALL", label: "Tất cả các hãng" },
-                  ...BRANDS.map((b) => ({ value: b, label: b })),
+                  ...brands.map((b) => ({ value: b, label: b })),
                 ]}
               />
             </div>

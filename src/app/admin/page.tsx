@@ -146,8 +146,8 @@ interface AdminData {
     products: { name: string } | { name: string }[] | null;
     profiles: { full_name: string } | { full_name: string }[] | null;
   }[];
-  categories: { id: string; name: string }[];
-  brands: { id: string; name: string }[];
+  categories: { id: string; name: string; is_active?: boolean }[];
+  brands: { id: string; name: string; is_active?: boolean }[];
   supportMessages?: {
     id: string;
     user_id: string;
@@ -2170,8 +2170,41 @@ export default function AdminDashboardPage() {
                               </div>
                             ) : (
                               <>
-                                <span className="text-slate-200">{c.name}</span>
-                                <div className="flex gap-1.5">
+                                <span
+                                  className={
+                                    c.is_active === false
+                                      ? "text-slate-500 line-through"
+                                      : "text-slate-200"
+                                  }
+                                >
+                                  {c.name}
+                                </span>
+                                <div className="flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      sendPatch({
+                                        action: "TOGGLE_CATEGORY",
+                                        id: c.id,
+                                        isActive: c.is_active === false,
+                                      })
+                                    }
+                                    className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-bold ${
+                                      c.is_active !== false
+                                        ? "bg-emerald-500/20 text-emerald-300"
+                                        : "bg-rose-500/15 text-rose-300"
+                                    }`}
+                                  >
+                                    {c.is_active !== false ? (
+                                      <>
+                                        <Unlock className="h-3 w-3" /> Đang hiện
+                                      </>
+                                    ) : (
+                                      <>
+                                        <Lock className="h-3 w-3" /> Đã khóa
+                                      </>
+                                    )}
+                                  </button>
                                   <button type="button" aria-label={`Sửa ${c.name}`} onClick={() => setEditingCat({ id: c.id, name: c.name })} className="text-slate-400 hover:text-cyan-400">
                                     <Pencil className="h-3.5 w-3.5" />
                                   </button>
@@ -2232,8 +2265,41 @@ export default function AdminDashboardPage() {
                               </div>
                             ) : (
                               <>
-                                <span className="text-slate-200">{b.name}</span>
-                                <div className="flex gap-1.5">
+                                <span
+                                  className={
+                                    b.is_active === false
+                                      ? "text-slate-500 line-through"
+                                      : "text-slate-200"
+                                  }
+                                >
+                                  {b.name}
+                                </span>
+                                <div className="flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      sendPatch({
+                                        action: "TOGGLE_BRAND",
+                                        id: b.id,
+                                        isActive: b.is_active === false,
+                                      })
+                                    }
+                                    className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-bold ${
+                                      b.is_active !== false
+                                        ? "bg-emerald-500/20 text-emerald-300"
+                                        : "bg-rose-500/15 text-rose-300"
+                                    }`}
+                                  >
+                                    {b.is_active !== false ? (
+                                      <>
+                                        <Unlock className="h-3 w-3" /> Đang hiện
+                                      </>
+                                    ) : (
+                                      <>
+                                        <Lock className="h-3 w-3" /> Đã khóa
+                                      </>
+                                    )}
+                                  </button>
                                   <button type="button" aria-label={`Sửa ${b.name}`} onClick={() => setEditingBrand({ id: b.id, name: b.name })} className="text-slate-400 hover:text-cyan-400">
                                     <Pencil className="h-3.5 w-3.5" />
                                   </button>
@@ -2692,13 +2758,21 @@ export default function AdminDashboardPage() {
                                       isActive: !(v.is_active ?? true),
                                     })
                                   }
-                                  className={`rounded px-2 py-0.5 text-[10px] font-bold ${
+                                  className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[10px] font-bold ${
                                     v.is_active !== false
                                       ? "bg-emerald-500/20 text-emerald-300"
-                                      : "bg-slate-700/40 text-slate-400"
+                                      : "bg-rose-500/15 text-rose-300"
                                   }`}
                                 >
-                                  {v.is_active !== false ? "Hoạt động" : "Tạm tắt"}
+                                  {v.is_active !== false ? (
+                                    <>
+                                      <Unlock className="h-3 w-3" /> Đang hiện
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Lock className="h-3 w-3" /> Đã khóa
+                                    </>
+                                  )}
                                 </button>
                                 <button
                                   type="button"

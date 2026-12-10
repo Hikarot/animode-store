@@ -4,6 +4,8 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import { usePathname } from "next/navigation";
 import {
   ALL_MOCK_PRODUCTS,
+  CATEGORIES,
+  BRANDS,
   ProductItem,
   ProductVariant,
 } from "@/data/mockProducts";
@@ -75,6 +77,8 @@ const isUuid = (val: string) => UUID_REGEX.test(val);
 
 interface StoreContextType {
   products: ProductItem[];
+  categories: { name: string; tag: string }[];
+  brands: string[];
   banners: BannerItem[];
   bannersLoaded: boolean;
   catalogSource: "supabase" | "fallback";
@@ -112,6 +116,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
 
   const [products, setProducts] = useState<ProductItem[]>(ALL_MOCK_PRODUCTS);
+  const [categories, setCategories] = useState<{ name: string; tag: string }[]>(
+    CATEGORIES
+  );
+  const [brands, setBrands] = useState<string[]>(BRANDS);
   const [banners, setBanners] = useState<BannerItem[]>([]);
   const [bannersLoaded, setBannersLoaded] = useState(false);
   const [catalogSource, setCatalogSource] = useState<"supabase" | "fallback">(
@@ -197,10 +205,42 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         }
       });
 
-    // Load real active products from Supabase
-    fetchCatalogProducts().then(({ products: dbProducts, source }) => {
-      setProducts(dbProducts);
-      setCatalogSource(source);
+    // Load active categories, brands & products from Supabase
+    Promise.all([
+      supabase.from("categories").select("*").order("sort_order", { ascending: true }),
+      supabase.from("brands").select("*").order("name", { ascending: true }),
+      fetchCatalogProducts(),
+    ]).then(([catRes, brandRes, catalogRes]) => {
+      let activeCatNames: Set<string> | null = null;
+      if (!catRes.error && catRes.data && catRes.data.length > 0) {
+        const activeCats = (catRes.data as { name: string; is_active?: boolean }[]).filter(
+          (c) => c.is_active !== false
+        );
+        activeCatNames = new Set(activeCats.map((c) => c.name));
+        setCategories(
+          activeCats.map((c) => {
+            const matched = CATEGORIES.find((mc) => mc.name === c.name);
+            return { name: c.name, tag: matched?.tag ?? "Collector" };
+          })
+        );
+      }
+
+      let activeBrandNames: Set<string> | null = null;
+      if (!brandRes.error && brandRes.data && brandRes.data.length > 0) {
+        const activeBrands = (brandRes.data as { name: string; is_active?: boolean }[]).filter(
+          (b) => b.is_active !== false
+        );
+        activeBrandNames = new Set(activeBrands.map((b) => b.name));
+        setBrands(activeBrands.map((b) => b.name));
+      }
+
+      const filteredProducts = catalogRes.products.filter((p) => {
+        if (activeCatNames && !activeCatNames.has(p.category)) return false;
+        if (activeBrandNames && !activeBrandNames.has(p.brand)) return false;
+        return true;
+      });
+      setProducts(filteredProducts);
+      setCatalogSource(catalogRes.source);
     });
 
     // Load real active banners from Supabase
@@ -419,6 +459,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     <StoreContext.Provider
       value={{
         products,
+        categories,
+        brands,
         banners,
         bannersLoaded,
         catalogSource,

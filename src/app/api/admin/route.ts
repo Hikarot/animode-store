@@ -87,8 +87,8 @@ export async function GET() {
       .from("reviews")
       .select("id, rating, comment, admin_reply, status, created_at, products(name), profiles(full_name)")
       .order("created_at", { ascending: false }),
-    supabase.from("categories").select("id, name, slug").order("sort_order", { ascending: true }),
-    supabase.from("brands").select("id, name, slug").order("name", { ascending: true }),
+    supabase.from("categories").select("*").order("sort_order", { ascending: true }),
+    supabase.from("brands").select("*").order("name", { ascending: true }),
   ]);
 
   let supportMessages: {
@@ -484,6 +484,29 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ ok: true });
   }
 
+  if (body.action === "TOGGLE_CATEGORY") {
+    const isActive = Boolean(body.isActive);
+    const { error } = await supabase
+      .from("categories")
+      .update({ is_active: isActive })
+      .eq("id", body.id);
+    if (error) {
+      return NextResponse.json(
+        {
+          error:
+            error.code === "42703"
+              ? "Vui lòng chạy file supabase/taxonomy_lock_setup.sql trên Supabase trước."
+              : error.message,
+        },
+        { status: 400 }
+      );
+    }
+    return NextResponse.json({
+      ok: true,
+      note: isActive ? "Đã mở hiển thị danh mục." : "Đã khóa / ẩn danh mục khỏi cửa hàng.",
+    });
+  }
+
   if (body.action === "CREATE_BRAND") {
     const name = String(body.name ?? "").trim();
     if (!name) return NextResponse.json({ error: "Tên hãng không được trống." }, { status: 400 });
@@ -501,6 +524,29 @@ export async function PATCH(request: Request) {
     const { error } = await supabase.from("brands").update({ name }).eq("id", body.id);
     if (error) return NextResponse.json({ error: error.message }, { status: 400 });
     return NextResponse.json({ ok: true });
+  }
+
+  if (body.action === "TOGGLE_BRAND") {
+    const isActive = Boolean(body.isActive);
+    const { error } = await supabase
+      .from("brands")
+      .update({ is_active: isActive })
+      .eq("id", body.id);
+    if (error) {
+      return NextResponse.json(
+        {
+          error:
+            error.code === "42703"
+              ? "Vui lòng chạy file supabase/taxonomy_lock_setup.sql trên Supabase trước."
+              : error.message,
+        },
+        { status: 400 }
+      );
+    }
+    return NextResponse.json({
+      ok: true,
+      note: isActive ? "Đã mở hiển thị hãng." : "Đã khóa / ẩn hãng khỏi cửa hàng.",
+    });
   }
 
   if (body.action === "CREATE_VOUCHER") {
